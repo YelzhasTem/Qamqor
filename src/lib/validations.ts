@@ -24,6 +24,7 @@ export const registerSchema = z.object({
   phone: kazakhstanPhoneSchema,
   email: z.email("Введите корректный email"),
   password: z.string().min(8, "Минимум 8 символов").max(72, "Не длиннее 72 символов"),
+  consent: z.boolean().refine((value) => value === true, "consent_required"),
 });
 
 export const forgotPasswordSchema = z.object({ email: z.email("Введите корректный email") });

@@ -910,6 +910,33 @@ try {
     assert.equal(own.public_profile, false, "the owner still sees their own hidden page");
   });
 
+  // Part 4: consent ----------------------------------------------------------------
+
+  await check("sign-up stores the consent time and version from the metadata; without it, no consent", async () => {
+    const withConsent = await anon.auth.signUp({ email: `access-consent-${suffix}@example.test`, password, options: { data: { full_name: "Access Consent", consent_version: "2026-12-07" } } });
+    assert.ifError(withConsent.error);
+    createdUsers.push(withConsent.data.user.id);
+    const { data: stored } = await admin.from("profiles").select("consent_at, consent_version").eq("id", withConsent.data.user.id).single();
+    assert.equal(stored.consent_version, "2026-12-07");
+    assert(stored.consent_at, "consent time is stored");
+    const without = await anon.auth.signUp({ email: `access-noconsent-${suffix}@example.test`, password, options: { data: { full_name: "Access No Consent" } } });
+    assert.ifError(without.error);
+    createdUsers.push(without.data.user.id);
+    const { data: none } = await admin.from("profiles").select("consent_at, consent_version").eq("id", without.data.user.id).single();
+    assert.deepEqual(none, { consent_at: null, consent_version: null });
+  });
+
+  await check("consent is written only through accept_consent, which refuses an empty version", async () => {
+    const { error: direct } = await member.client.from("profiles").update({ consent_version: "forged", consent_at: new Date().toISOString() }).eq("id", member.id);
+    assert(direct, "direct consent writes must fail");
+    expectError(await member.client.rpc("accept_consent", { version: "  " }), "invalid_input", "empty version");
+    expectError(await anon.rpc("accept_consent", { version: "2026-12-07" }), null, "anon");
+    assert.ifError((await member.client.rpc("accept_consent", { version: "2026-12-07" })).error);
+    const { data } = await member.client.from("profiles").select("consent_version, consent_at").eq("id", member.id).single();
+    assert.equal(data.consent_version, "2026-12-07");
+    assert(data.consent_at);
+  });
+
   // Part 4: deleting an account ---------------------------------------------------
 
   const platformAdmin = await extraVolunteer("platform-admin");

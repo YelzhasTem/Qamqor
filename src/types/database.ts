@@ -129,14 +129,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_url": string | null,"bio": string | null,"created_at": string,"full_name": string,"id": string,"onboarded_at": string | null,"phone": string | null,"public_profile": boolean,"role": Database["public"]['Enums']["user_role"],"updated_at": string
+                    "avatar_url": string | null,"bio": string | null,"consent_at": string | null,"consent_version": string | null,"created_at": string,"full_name": string,"id": string,"onboarded_at": string | null,"phone": string | null,"public_profile": boolean,"role": Database["public"]['Enums']["user_role"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"full_name"?: string,"id": string,"onboarded_at"?: string | null,"phone"?: string | null,"public_profile"?: boolean,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
+                    "avatar_url"?: string | null,"bio"?: string | null,"consent_at"?: string | null,"consent_version"?: string | null,"created_at"?: string,"full_name"?: string,"id": string,"onboarded_at"?: string | null,"phone"?: string | null,"public_profile"?: boolean,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
                   }
                   Update: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"full_name"?: string,"id"?: string,"onboarded_at"?: string | null,"phone"?: string | null,"public_profile"?: boolean,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
+                    "avatar_url"?: string | null,"bio"?: string | null,"consent_at"?: string | null,"consent_version"?: string | null,"created_at"?: string,"full_name"?: string,"id"?: string,"onboarded_at"?: string | null,"phone"?: string | null,"public_profile"?: boolean,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -405,7 +405,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "admin_delete_volunteer_user":
+            "accept_consent":
+{ Args: { "version": string }; Returns: string
+                           },
+"admin_delete_volunteer_user":
 { Args: { "target_user_id": string }; Returns: undefined
                            },
 "admin_list_users":
