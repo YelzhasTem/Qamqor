@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { ChevronRight, ClipboardCheck, LogOut, ShieldCheck } from "lucide-react";
 import { AvatarUpload } from "@/components/forms/avatar-upload";
 import { ProfileForm } from "@/components/forms/profile-form";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { ProfileOrganizations, type ProfileOrganization } from "@/components/volunteer/profile-organizations";
 import { signOutAction } from "@/lib/actions/auth";
 import { getServerDictionary } from "@/lib/i18n/server";
+import { plural } from "@/lib/i18n/format";
+import { coordinatesProjects, getManagedStats } from "@/lib/auth";
 import { getMyApplications, isUpcoming } from "@/lib/queries/volunteer";
 import { createClient } from "@/lib/supabase/server";
 import { OrganizationAvatar } from "@/components/organizations/organization-avatar";
@@ -22,9 +24,11 @@ import type { Profile } from "@/types/app";
  * platform admin gets the same screen without organizations.
  */
 export async function VolunteerProfile({ profile, staff = null }: { profile: Profile; staff?: StaffMembership | null }) {
-  const { t } = await getServerDictionary();
+  const { t, locale } = await getServerDictionary();
   const copy = t.volunteer.profile;
   const supabase = await createClient();
+  // Projects this person coordinates as a volunteer (public.managed_project_stats).
+  const coordinatedCount = (await coordinatesProjects()) ? (await getManagedStats()).filter((row) => row.access === "project").length : 0;
   const [{ data: memberships }, applications] = await Promise.all([
     supabase.from("organization_members").select("role, organization_id, organizations(name, logo_url)").eq("user_id", profile.id),
     getMyApplications(profile.id),
@@ -71,6 +75,19 @@ export async function VolunteerProfile({ profile, staff = null }: { profile: Pro
           <ProfileOrganizations organizations={organizations} />
         </section>
       )}
+
+      {coordinatedCount > 0 ? (
+        <section className="mt-7" aria-label={t.roles.ways.profileRow}>
+          <Link href="/coordinating" className="flex min-h-16 items-center gap-3 rounded-card border border-hairline bg-surface p-4 transition-colors hover:bg-page">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-inset text-ink"><ClipboardCheck aria-hidden="true" className="size-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">{t.roles.ways.profileRow}</span>
+              <span className="block text-sm text-ink-secondary">{plural(locale, coordinatedCount, t.roles.ways.profileCount, { count: coordinatedCount })}</span>
+            </span>
+            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-muted" />
+          </Link>
+        </section>
+      ) : null}
 
       {staff || isAdmin ? null : (
         <section className="mt-7">

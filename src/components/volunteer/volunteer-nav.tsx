@@ -106,3 +106,23 @@ export function VolunteerRail() {
     </aside>
   );
 }
+
+/**
+ * The page column: 640px for the volunteer screens. The staff pages a project
+ * coordinator opens (/coordinator/…) get the width of the web cabinet from
+ * 1024px, because their tables are built for it.
+ */
+export function VolunteerMain({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const wide = pathname.startsWith("/coordinator/");
+  return (
+    <main
+      className={cn(
+        "mx-auto w-full max-w-[640px] px-4 pt-[calc(1.25rem+var(--safe-top))] pb-[calc(6.5rem+var(--safe-bottom))] md:px-6 md:pt-10 md:pb-16",
+        wide && "lg:max-w-[1100px] lg:px-8",
+      )}
+    >
+      {children}
+    </main>
+  );
+}

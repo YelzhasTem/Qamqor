@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { ApplicationsView, NoOpenProjects, type ApplicationsProject } from "@/components/coordinator/applications-view";
 import { filterStatuses, type ApplicationsFilter } from "@/lib/staff-filters";
-import { requireStaff } from "@/lib/auth";
+import { requireAnyProjectAccess } from "@/lib/auth";
 import { getServerDictionary } from "@/lib/i18n/server";
-import { getOrganizationProjects, getProjectApplications, openProjects, type StaffProject } from "@/lib/queries/staff";
+import { getManagedProjects, getProjectApplications, openProjects, type StaffProject } from "@/lib/queries/staff";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerDictionary();
@@ -15,17 +16,21 @@ function toPickerItem(project: StaffProject): ApplicationsProject {
 }
 
 export default async function StaffApplicationsPage({ searchParams }: { searchParams: Promise<{ project?: string; filter?: string }> }) {
-  const { profile, membership } = await requireStaff();
+  const { profile, access } = await requireAnyProjectAccess();
   const { project: requested, filter: requestedFilter } = await searchParams;
-  const projects = await getOrganizationProjects(membership.organization.id);
+  // Only projects the caller manages: every project of the organization for
+  // an organization coordinator, the assigned ones for a project coordinator.
+  const projects = await getManagedProjects();
   const open = openProjects(projects);
 
-  // Any project of the organization can be opened by link (for example from a
-  // past project's page); the picker lists the open ones.
+  // A project somebody else manages gets the same answer as an unknown one.
+  if (requested && !projects.some((project) => project.id === requested)) notFound();
+  // Any managed project can be opened by link (for example from a past
+  // project's page); the picker lists the open ones.
   const selected = projects.find((project) => project.id === requested)
     ?? open.find((project) => project.counts.pending > 0)
     ?? open[0];
-  if (!selected) return <NoOpenProjects />;
+  if (!selected) return <NoOpenProjects access={access} />;
 
   const filter: ApplicationsFilter = requestedFilter === "approved" || requestedFilter === "rejected" ? requestedFilter : "pending";
   const applications = await getProjectApplications(selected.id);
@@ -56,6 +61,7 @@ export default async function StaffApplicationsPage({ searchParams }: { searchPa
       filter={filter}
       counts={counts}
       rows={rows}
+      access={access}
     />
   );
 }

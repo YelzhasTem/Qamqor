@@ -2,8 +2,10 @@
 //
 //   npm run demo:reset   (db reset + this script)
 //
-// Creates three demo organizations, a platform admin, a head and a coordinator
-// per organization, 40 volunteers, nine projects, applications and hours. Every
+// Creates three demo organizations, a platform admin, an organization
+// coordinator (the database role head) and a project coordinator (a volunteer
+// account assigned to projects) per organization, 60 volunteers, nine
+// projects, applications and hours. Every
 // account is created through the Auth admin API, so profiles come from the
 // on_auth_user_created trigger exactly as for real sign-ups. Achievements and
 // certificates are produced by the existing hours trigger, never inserted here.
@@ -350,13 +352,41 @@ async function main() {
     "animals-upcoming-2": ["approved", "pending", "pending"],
   };
 
+  // Project coordinators: volunteer members put in charge of one project by
+  // the organization coordinator. One upcoming project of each organization
+  // («Чтение книг…», «Пункт раздельного сбора…», «День открытых дверей…») has
+  // none, so its organization coordinators run it.
+  const volunteer01 = ids[`volunteer01@${DEMO_DOMAIN}`];
+  const assignments = [
+    { project: "help-today", user: ids[`coordinator.help@${DEMO_DOMAIN}`] },
+    { project: "help-past", user: ids[`coordinator.help@${DEMO_DOMAIN}`] },
+    // A second coordinator of today's event who also takes part in it.
+    { project: "help-today", user: volunteer01 },
+    { project: "eco-upcoming", user: ids[`coordinator.eco@${DEMO_DOMAIN}`] },
+    { project: "animals-upcoming-1", user: ids[`coordinator.animals@${DEMO_DOMAIN}`] },
+  ];
+  for (const assignment of assignments) {
+    const project = projects.find((item) => item.key === assignment.project);
+    check(
+      await admin.from("project_coordinators").insert({ project_id: projectIds[assignment.project], user_id: assignment.user, assigned_by: headOf(project.org) }),
+      `coordinator for ${assignment.project}`,
+    );
+  }
+
   const applications = [];
   let offset = 0;
   for (const [projectKey, statuses] of Object.entries(plan)) {
     const project = projects.find((item) => item.key === projectKey);
     const members = membersByOrg[project.org];
+    const volunteerIds = statuses.map((_, index) => members[(offset + index) % members.length]);
+    if (projectKey === "help-today") {
+      // volunteer01 coordinates today's event and has an approved application
+      // in it: they take the first approved place, so the counts stay the same.
+      assert(!volunteerIds.includes(volunteer01), "volunteer01 already applied to today's event");
+      volunteerIds[statuses.indexOf("approved")] = volunteer01;
+    }
     statuses.forEach((status, index) => {
-      applications.push({ projectKey, volunteerId: members[(offset + index) % members.length], status, hours: project.hours });
+      applications.push({ projectKey, volunteerId: volunteerIds[index], status, hours: project.hours });
     });
     offset += 3;
   }
@@ -430,7 +460,7 @@ async function main() {
     [
       "Demo data ready on the local stack:",
       `  ${organizations.length} organizations, ${staff.length + volunteers.length} accounts (${volunteers.length} volunteers)`,
-      `  ${projects.length} projects, ${applications.length} applications, ${hourStatuses.length} hour records`,
+      `  ${projects.length} projects (${assignments.length} project coordinator assignments), ${applications.length} applications, ${hourStatuses.length} hour records`,
       `  ${certificates.length} certificates and ${awarded.length} achievements issued by triggers`,
       "  Accounts and password: docs/DEMO.md",
     ].join("\n"),

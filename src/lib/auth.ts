@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { UserRole } from "@/types/roles";
+import type { ProjectAccess, UserRole } from "@/types/roles";
 
 export const getCurrentUser = cache(async () => {
   const supabase = await createClient();
@@ -83,8 +83,7 @@ export const hasHiddenStaffOrganization = cache(async (): Promise<boolean> => {
   return Boolean(data && (!data.organizations || data.organizations.status !== "active"));
 });
 
-/** How a person manages a project: as organization coordinator or as its project coordinator. */
-export type ProjectAccess = "organization" | "project";
+export type { ProjectAccess };
 
 type ManagedStats = {
   projectId: string;

@@ -1,22 +1,26 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProjectStaffView } from "@/components/coordinator/project-staff-view";
-import { requireStaff } from "@/lib/auth";
+import { requireProjectAccess } from "@/lib/auth";
 import { almatyDayKey } from "@/lib/datetime";
 import { getServerDictionary } from "@/lib/i18n/server";
-import { getProjectApplications, getProjectCoordinators, getProjectPhones, getStaffProject } from "@/lib/queries/staff";
+import { getManagedProject, getProjectApplications, getProjectCoordinators, getProjectPhones } from "@/lib/queries/staff";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerDictionary();
   return { title: t.coordinator.shell.projects };
 }
 
-/** A project of the staff member's organization: participants, check-in by hand and hours. */
+/**
+ * A project as the people who manage it see it: participants, check-in by
+ * hand and hours. An organization coordinator also gets the status actions
+ * and assigns project coordinators; a project coordinator does not.
+ */
 export default async function StaffProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
   const { tab } = await searchParams;
-  const { profile, membership } = await requireStaff();
-  const project = await getStaffProject(id, membership.organization.id);
+  const { profile, access } = await requireProjectAccess(id);
+  const project = await getManagedProject(id);
   if (!project) notFound();
 
   const [applications, phones, coordinators] = await Promise.all([
@@ -62,7 +66,7 @@ export default async function StaffProjectPage({ params, searchParams }: { param
       }}
       participants={participants}
       coordinators={coordinators.get(project.id) ?? []}
-      access="organization"
+      access={access}
       viewerId={profile.id}
       initialTab={tab === "hours" ? "hours" : "participants"}
     />

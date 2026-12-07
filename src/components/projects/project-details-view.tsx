@@ -52,7 +52,7 @@ export function ProjectDetailsView({
 }: {
   project: ProjectView;
   organization: { name: string; logoUrl: string | null } | null;
-  viewer: { role: UserRole; isMember: boolean; manages?: boolean } | null;
+  viewer: { role: UserRole; isMember: boolean; manages?: boolean; coordinates?: boolean } | null;
   initialApplication: Application | null;
   whatsappGroupUrl: string | null;
 }) {
@@ -182,7 +182,7 @@ function ApplyBar({
 }: {
   project: ProjectView;
   organization: { name: string } | null;
-  viewer: { role: UserRole; isMember: boolean } | null;
+  viewer: { role: UserRole; isMember: boolean; coordinates?: boolean } | null;
   initialApplication: Application | null;
 }) {
   const router = useRouter();
@@ -271,7 +271,17 @@ function ApplyBar({
   return (
     <>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-surface">
-        <div className="safe-bottom mx-auto w-full max-w-[640px] px-4 pt-3 md:px-6" aria-live="polite">{content}</div>
+        <div className="safe-bottom mx-auto w-full max-w-[640px] px-4 pt-3 md:px-6">
+          {viewer?.coordinates ? (
+            <p className="mb-1 flex flex-wrap items-center justify-between gap-x-3 text-sm leading-5 font-semibold">
+              <span>{t.roles.ways.publicNote}</span>
+              <Link href={`/coordinator/projects/${project.id}`} className="inline-flex min-h-11 items-center gap-1.5 text-ink underline decoration-control underline-offset-4 hover:decoration-ink">
+                <Settings2 aria-hidden="true" className="size-4" />{t.roles.ways.publicManage}
+              </Link>
+            </p>
+          ) : null}
+          <div aria-live="polite">{content}</div>
+        </div>
       </div>
       <ConfirmSheet
         open={confirmOpen}

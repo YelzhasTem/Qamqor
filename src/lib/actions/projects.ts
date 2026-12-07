@@ -1,17 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireStaff } from "@/lib/auth";
+import { getCurrentProfile, getProjectAccess, getStaffMembership } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { almatyInputToIso } from "@/lib/datetime";
 import { toErrorCode, type AppErrorCode } from "@/lib/errors";
-import { projectSchema } from "@/lib/validations";
+import { coordinatorProjectSchema, projectSchema } from "@/lib/validations";
 import type { ActionResult } from "@/lib/actions/profile";
 
 // Every rule about who may change a project lives in the database (RLS on
-// projects, public.manages_project, the owner guard trigger). These actions
-// never filter by coordinator_id: all staff of an organization manage all of
-// its projects. Errors come back as stable codes (src/lib/errors.ts).
+// projects, public.project_access, the guard triggers). Organization
+// coordinators manage every project of their organization; a project
+// coordinator changes six fields of an assigned project and nothing else.
+// The actions never redirect: they answer with stable codes (src/lib/errors.ts).
 
 class CoverError extends Error {
   constructor(readonly code: AppErrorCode) {
@@ -54,12 +55,16 @@ function revalidateProjectScreens(projectId?: string) {
   revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/cabinet");
+  revalidatePath("/coordinating");
   revalidatePath("/coordinator", "layout");
   if (projectId) revalidatePath(`/projects/${projectId}`);
 }
 
 export async function createProjectAction(formData: FormData): Promise<ActionResult<{ id: string }>> {
-  const { profile, membership } = await requireStaff();
+  const [profile, membership] = await Promise.all([getCurrentProfile(), getStaffMembership()]);
+  if (!profile) return { success: false, error: "not_authenticated" };
+  // Only organization coordinators create projects; RLS checks it again.
+  if (!membership) return { success: false, error: "not_staff" };
   const parsed = projectSchema.safeParse(projectFormValues(formData));
   if (!parsed.success) return { success: false, error: "invalid_input" };
 
@@ -113,10 +118,37 @@ export async function createProjectAction(formData: FormData): Promise<ActionRes
 }
 
 export async function saveProjectAction(projectId: string, formData: FormData): Promise<ActionResult<{ id: string }>> {
-  const { profile } = await requireStaff();
+  const profile = await getCurrentProfile();
+  if (!profile) return { success: false, error: "not_authenticated" };
+  const access = await getProjectAccess(projectId);
+  if (!access) return { success: false, error: "project_not_found" };
   const supabase = await createClient();
-  const { data: existingProject } = await supabase.from("projects").select("id, cover_url").eq("id", projectId).maybeSingle();
+  const { data: existingProject } = await supabase.from("projects").select("id, cover_url, format").eq("id", projectId).maybeSingle();
   if (!existingProject) return { success: false, error: "project_not_found" };
+
+  if (access === "project") {
+    // A project coordinator sends the six fields they may change and nothing
+    // else: no cover, no chat link, no status. Whatever else arrives in the
+    // form is dropped here, and the database refuses it anyway.
+    const parsed = coordinatorProjectSchema.safeParse(projectFormValues(formData));
+    if (!parsed.success) return { success: false, error: "invalid_input" };
+    const startDate = almatyInputToIso(parsed.data.start_date);
+    const endDate = almatyInputToIso(parsed.data.end_date);
+    if (!startDate || !endDate) return { success: false, error: "invalid_input" };
+    if (existingProject.format === "offline" && !parsed.data.address) return { success: false, error: "invalid_input" };
+    const { data, error } = await supabase.from("projects").update({
+      description: parsed.data.description,
+      requirements: parsed.data.requirements || null,
+      address: parsed.data.address || null,
+      start_date: startDate,
+      end_date: endDate,
+      required_volunteers: parsed.data.required_volunteers,
+    }).eq("id", projectId).select("id").maybeSingle();
+    if (error) return { success: false, error: toErrorCode(error) };
+    if (!data) return { success: false, error: "project_not_found" };
+    revalidateProjectScreens(projectId);
+    return { success: true, data: { id: data.id } };
+  }
 
   const parsed = projectSchema.safeParse(projectFormValues(formData));
   if (!parsed.success) return { success: false, error: "invalid_input" };
@@ -162,7 +194,9 @@ export async function saveProjectAction(projectId: string, formData: FormData): 
 }
 
 export async function deleteProjectAction(projectId: string): Promise<ActionResult> {
-  await requireStaff();
+  if (!(await getCurrentProfile())) return { success: false, error: "not_authenticated" };
+  // Only an organization coordinator deletes a project (RLS: projects_staff_delete).
+  if ((await getProjectAccess(projectId)) !== "organization") return { success: false, error: "project_not_found" };
   const supabase = await createClient();
   const { data: hasApplications, error: checkError } = await supabase.rpc("project_has_applications", { target_project: projectId });
   if (checkError) return { success: false, error: toErrorCode(checkError) };
@@ -176,8 +210,13 @@ export async function deleteProjectAction(projectId: string): Promise<ActionResu
 
 /** Publishing, completing and cancelling. Applications are never touched here. */
 export async function setProjectStatusAction(projectId: string, status: "published" | "completed" | "cancelled"): Promise<ActionResult> {
-  await requireStaff();
+  if (!(await getCurrentProfile())) return { success: false, error: "not_authenticated" };
   if (!["published", "completed", "cancelled"].includes(status)) return { success: false, error: "invalid_input" };
+  const access = await getProjectAccess(projectId);
+  if (!access) return { success: false, error: "project_not_found" };
+  // A project coordinator never publishes, completes or cancels; the database
+  // answers the same (trigger projects_guard_fields).
+  if (access !== "organization") return { success: false, error: "field_not_allowed" };
   const supabase = await createClient();
   const { data, error } = await supabase.from("projects").update({ status }).eq("id", projectId).select("id");
   if (error) return { success: false, error: toErrorCode(error) };

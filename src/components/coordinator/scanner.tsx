@@ -21,7 +21,16 @@ const REPEAT_IGNORE_MS = 5000;
 
 type JsQr = (data: Uint8ClampedArray, width: number, height: number, options?: { inversionAttempts?: "dontInvert" | "onlyInvert" | "attemptBoth" | "invertFirst" }) => { data: string } | null;
 
-export function Scanner({ today, participantsHref }: { today: { projectIds: string[]; done: number; total: number } | null; participantsHref: string }) {
+export function Scanner({
+  today,
+  participantsHref,
+  homeHref,
+}: {
+  today: { projectIds: string[]; done: number; total: number } | null;
+  participantsHref: string;
+  /** Where the close button goes when there is no page to go back to. */
+  homeHref: string;
+}) {
   const router = useRouter();
   const { t } = useLanguage();
   const copy = t.coordinator.scanner;
@@ -178,7 +187,7 @@ export function Scanner({ today, participantsHref }: { today: { projectIds: stri
     wantCameraRef.current = false;
     stopCamera();
     if (window.history.length > 1) router.back();
-    else router.push("/cabinet");
+    else router.push(homeHref);
   }
 
   const noPicture = state === "prompt" || state === "denied" || state === "no-camera" || state === "insecure";

@@ -23,6 +23,7 @@ import { errorText } from "@/lib/errors";
 import { fill, plural, translateValue } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/types/database";
+import type { ProjectAccess } from "@/types/roles";
 
 type ApplicationStatus = Database["public"]["Enums"]["application_status"];
 type HoursStatus = Database["public"]["Enums"]["hour_status"];
@@ -60,8 +61,6 @@ export type StaffParticipant = {
 
 type Tab = "participants" | "hours";
 type ProjectAction = "publish" | "complete" | "cancel" | "delete";
-/** How the viewer manages the project (public.project_access). */
-export type ProjectAccess = "organization" | "project";
 
 export function ProjectStaffView({
   project,
@@ -129,7 +128,7 @@ export function ProjectStaffView({
           <ParticipantsTab project={project} participants={participants} />
         </TabsContent>
         <TabsContent value="hours">
-          <HoursTab project={project} participants={participants} isHead={byOrganization} />
+          <HoursTab project={project} participants={participants} access={access} />
         </TabsContent>
       </Tabs>
     </div>
@@ -356,7 +355,9 @@ function ParticipantsTab({ project, participants }: { project: StaffProjectView;
   );
 }
 
-function HoursTab({ project, participants, isHead }: { project: StaffProjectView; participants: StaffParticipant[]; isHead: boolean }) {
+function HoursTab({ project, participants, access }: { project: StaffProjectView; participants: StaffParticipant[]; access: ProjectAccess }) {
+  // Only an organization coordinator corrects confirmed hours (public.correct_hours).
+  const isHead = access === "organization";
   const router = useRouter();
   const { locale, t } = useLanguage();
   const copy = t.coordinator.project;
@@ -481,7 +482,13 @@ function HoursTab({ project, participants, isHead }: { project: StaffProjectView
       <p className="mt-3 text-[15px] leading-6 text-ink-secondary">{corrections.note}</p>
 
       {toConfirm.length ? (
-        <div className="fixed inset-x-0 bottom-[calc(4.75rem+var(--safe-bottom))] z-30 px-4 lg:static lg:mt-4 lg:px-0">
+        <div
+          className={cn(
+            "fixed inset-x-0 bottom-[calc(4.75rem+var(--safe-bottom))] z-30 px-4 lg:static lg:mt-4 lg:px-0",
+            // The volunteer shell has its rail and no tab bar from 768px.
+            access === "project" && "md:bottom-6 md:left-60 md:px-6 lg:left-auto",
+          )}
+        >
           <div className="mx-auto max-w-[640px] lg:mx-0">
             <Button size="lg" variant="brand" className="w-full shadow-lg lg:w-auto lg:shadow-none" onClick={() => setConfirmOpen(true)} disabled={busy}>
               <CheckCircle2 />{copy.confirmAll} · {toConfirm.length}
@@ -512,7 +519,7 @@ function HoursTab({ project, participants, isHead }: { project: StaffProjectView
   );
 }
 
-/** The head changes or cancels confirmed hours, always with a reason (public.correct_hours). */
+/** An organization coordinator changes or cancels confirmed hours, always with a reason (public.correct_hours). */
 function CorrectHoursSheet({ row, maxHours, onClose, onDone }: { row: StaffParticipant | null; maxHours: number; onClose: () => void; onDone: () => void }) {
   const { t } = useLanguage();
   const copy = t.personal.corrections;

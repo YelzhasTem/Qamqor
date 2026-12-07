@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { TodayView } from "@/components/coordinator/today-view";
-import { getCurrentProfile, requireStaff } from "@/lib/auth";
+import { coordinatesProjects, getCurrentProfile, getStaffMembership, requireStaff } from "@/lib/auth";
 import { almatyDayKey } from "@/lib/datetime";
 import { getServerDictionary } from "@/lib/i18n/server";
 import { getNewApplications, getOrganizationProjects, openProjects, touchesAlmatyDay } from "@/lib/queries/staff";
@@ -11,12 +11,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.coordinator.shell.today };
 }
 
-/** «Сегодня» for staff of an organization. Volunteers keep their hours on /hours. */
+/**
+ * «Сегодня» for organization coordinators. A project coordinator goes to
+ * «Координирую»; other volunteers keep their hours on /hours (the old link).
+ */
 export default async function CabinetPage() {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/auth/login");
-  if (profile.role === "volunteer") redirect("/hours");
   if (profile.role === "admin") redirect("/admin/organizations");
+  if (profile.role === "volunteer" && !(await getStaffMembership())) redirect((await coordinatesProjects()) ? "/coordinating" : "/hours");
   const { membership } = await requireStaff();
   const organizationId = membership.organization.id;
 

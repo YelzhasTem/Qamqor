@@ -8,10 +8,6 @@ import type { DictionaryShape } from "@/lib/i18n/types";
 // never attach a case ending to a number or a time.
 
 const ru = {
-  names: {
-    organizationCoordinator: "Координатор организации",
-    projectCoordinator: "Координатор проекта",
-  },
   team: {
     note: "Координаторов организации назначает администратор платформы. Координаторов проектов вы назначаете на странице проекта.",
   },
@@ -44,16 +40,9 @@ const ru = {
   coordinating: {
     title: "Координирую",
     back: "Координирую",
-    todayLabel: "События сегодня",
-    checkedIn: "Отмечено на месте {done} из {total}",
     scan: "Сканировать QR",
-    participants: "Список участников",
     myProjects: "Мои проекты",
     noUpcoming: "Предстоящих проектов сейчас нет.",
-    newApplications: "Новых заявок: {count}",
-    seats: "Мест: {taken} из {total}",
-    confirmHours: "Подтвердите часы",
-    confirmHoursButton: "Подтвердить часы",
     past: "Прошедшие",
     noOpenProjects: "Открытых проектов сейчас нет",
     notFoundAction: "К моим проектам",
@@ -81,10 +70,6 @@ const ru = {
 type RolesCopy = DictionaryShape<typeof ru>;
 
 const kk: RolesCopy = {
-  names: {
-    organizationCoordinator: "Ұйым үйлестірушісі",
-    projectCoordinator: "Жоба үйлестірушісі",
-  },
   team: {
     note: "Ұйым үйлестірушілерін платформа әкімшісі тағайындайды. Жоба үйлестірушілерін жоба бетінде өзіңіз тағайындайсыз.",
   },
@@ -117,16 +102,9 @@ const kk: RolesCopy = {
   coordinating: {
     title: "Үйлестіремін",
     back: "Үйлестіремін",
-    todayLabel: "Бүгінгі іс-шаралар",
-    checkedIn: "Орнында белгіленді: {total} адамның {done}",
     scan: "QR сканерлеу",
-    participants: "Қатысушылар тізімі",
     myProjects: "Менің жобаларым",
     noUpcoming: "Қазір алдағы жобалар жоқ.",
-    newApplications: "Жаңа өтінімдер: {count}",
-    seats: "Орын: {total} ішінен {taken}",
-    confirmHours: "Сағаттарды растаңыз",
-    confirmHoursButton: "Сағаттарды растау",
     past: "Өткен",
     noOpenProjects: "Қазір ашық жобалар жоқ",
     notFoundAction: "Менің жобаларыма",
@@ -152,10 +130,6 @@ const kk: RolesCopy = {
 };
 
 const en: RolesCopy = {
-  names: {
-    organizationCoordinator: "Organization coordinator",
-    projectCoordinator: "Project coordinator",
-  },
   team: {
     note: "Organization coordinators are appointed by the platform admin. You assign project coordinators on a project's page.",
   },
@@ -188,16 +162,9 @@ const en: RolesCopy = {
   coordinating: {
     title: "Coordinating",
     back: "Coordinating",
-    todayLabel: "Events today",
-    checkedIn: "Checked in on site: {done} of {total}",
     scan: "Scan QR",
-    participants: "Participant list",
     myProjects: "My projects",
     noUpcoming: "No upcoming projects right now.",
-    newApplications: "New applications: {count}",
-    seats: "Places: {taken} of {total}",
-    confirmHours: "Confirm hours",
-    confirmHoursButton: "Confirm hours",
     past: "Past",
     noOpenProjects: "No open projects right now",
     notFoundAction: "To my projects",

@@ -104,7 +104,8 @@ export function TodayView({
   );
 }
 
-function EventCard({ event }: { event: TodayEvent }) {
+/** The accent card of an event that touches today: progress, scanner and the participants list. */
+export function EventCard({ event }: { event: TodayEvent }) {
   const { locale, t } = useLanguage();
   const copy = t.coordinator.today;
   const percent = event.expected ? Math.round((event.attended / event.expected) * 100) : 0;

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireStaff } from "@/lib/auth";
+import { getCurrentProfile, getStaffMembership } from "@/lib/auth";
 import { toErrorCode } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/actions/profile";
@@ -25,7 +25,7 @@ function revalidateCoordinatorScreens(projectId: string) {
 }
 
 export async function assignProjectCoordinatorAction(projectId: string, userId: string): Promise<ActionResult> {
-  await requireStaff();
+  if (!(await getCurrentProfile())) return { success: false, error: "not_authenticated" };
   if (!uuid.safeParse(projectId).success || !uuid.safeParse(userId).success) return { success: false, error: "invalid_input" };
   const supabase = await createClient();
   const { error } = await supabase.rpc("assign_project_coordinator", { target_project: projectId, target_user: userId });
@@ -35,7 +35,7 @@ export async function assignProjectCoordinatorAction(projectId: string, userId: 
 }
 
 export async function unassignProjectCoordinatorAction(projectId: string, userId: string): Promise<ActionResult> {
-  await requireStaff();
+  if (!(await getCurrentProfile())) return { success: false, error: "not_authenticated" };
   if (!uuid.safeParse(projectId).success || !uuid.safeParse(userId).success) return { success: false, error: "invalid_input" };
   const supabase = await createClient();
   const { error } = await supabase.rpc("unassign_project_coordinator", { target_project: projectId, target_user: userId });
@@ -53,7 +53,9 @@ const SEARCH_LIMIT = 30;
  * координатора» (public.organization_volunteers: names and avatars only).
  */
 export async function searchAssignableVolunteersAction(query: string): Promise<ActionResult<{ rows: AssignableVolunteer[]; total: number; limit: number }>> {
-  const { membership } = await requireStaff();
+  const membership = await getStaffMembership();
+  // Only organization coordinators have a list of the organization's volunteers.
+  if (!membership) return { success: false, error: "not_allowed" };
   const search = String(query ?? "").trim().slice(0, 80);
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("organization_volunteers", {
