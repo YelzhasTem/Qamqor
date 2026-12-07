@@ -35,6 +35,12 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      # The stack's ports (54320-54329) lie inside the range Linux uses for
+      # outgoing connections. A download running at the same moment can hold
+      # one of them, and `supabase start` then fails with "address already in
+      # use". Reserving them keeps the kernel from handing them out.
+      - name: Reserve the local Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start the local Supabase stack
         run: npx supabase start -x "$SUPABASE_EXCLUDE"
       - name: Point the app at the local stack
@@ -62,6 +68,12 @@ jobs:
       - run: npm ci
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
+      # The stack's ports (54320-54329) lie inside the range Linux uses for
+      # outgoing connections. A download running at the same moment can hold
+      # one of them, and `supabase start` then fails with "address already in
+      # use". Reserving them keeps the kernel from handing them out.
+      - name: Reserve the local Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start the local Supabase stack
         run: npx supabase start -x "$SUPABASE_EXCLUDE"
       - name: Point the app at the local stack

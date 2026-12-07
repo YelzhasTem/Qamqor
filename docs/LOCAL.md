@@ -117,7 +117,7 @@ What is stored and who sees it is in [DATA.md](DATA.md). Sign-up asks for consen
 1. **Lint, types, build and database tests**: `npm ci`, lint, typecheck, start the stack, build, `demo:reset`, `test:supabase`, `test:access`, `test:time`, `test:contrast`.
 2. **End-to-end**: `npm ci`, Chromium for Playwright, start the stack, `demo:reset`, build, `npm run start`, `test:e2e`.
 
-The build runs after the stack starts because the app needs the local URL and anon key at build time.
+The build runs after the stack starts because the app needs the local URL and anon key at build time. Before starting the stack, each job reserves the ports 54320 to 54329 (`net.ipv4.ip_local_reserved_ports`): they lie inside the range Linux uses for outgoing connections, and without the reservation a download running at the same moment can hold one, so `supabase start` fails with "address already in use".
 
 ## Troubleshooting
 
