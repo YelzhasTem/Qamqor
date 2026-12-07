@@ -168,6 +168,10 @@ const ru = {
     hoursNote: "После подтверждения волонтёр получает часы и сертификат. Изменить подтверждённые часы пока нельзя.",
     noHours: "Пока никто не отмечен",
     manage: "Управлять проектом",
+    actions: "Действия с проектом",
+    confirmOne: "Подтвердить",
+    confirmOneLabel: "Подтвердить часы: {name}",
+    staffBar: "Вы в команде организации этого проекта",
   },
   projects: {
     title: "Проекты",
@@ -461,6 +465,10 @@ const kk: CoordinatorCopy = {
     hoursNote: "Растағаннан кейін ерікті сағат пен сертификат алады. Расталған сағаттарды әзірге өзгертуге болмайды.",
     noHours: "Әзірге ешкім белгіленбеген",
     manage: "Жобаны басқару",
+    actions: "Жобамен әрекеттер",
+    confirmOne: "Растау",
+    confirmOneLabel: "Сағаттарды растау: {name}",
+    staffBar: "Сіз осы жоба ұйымының командасындасыз",
   },
   projects: {
     title: "Жобалар",
@@ -752,6 +760,10 @@ const en: CoordinatorCopy = {
     hoursNote: "After confirmation the volunteer receives the hours and a certificate. Confirmed hours cannot be changed yet.",
     noHours: "Nobody has been checked in yet",
     manage: "Manage project",
+    actions: "Project actions",
+    confirmOne: "Confirm",
+    confirmOneLabel: "Confirm hours: {name}",
+    staffBar: "You are on the team of this project's organization",
   },
   projects: {
     title: "Projects",

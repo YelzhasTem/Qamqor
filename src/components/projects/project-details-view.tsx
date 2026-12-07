@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CalendarDays, Laptop, Loader2, MapPin, MessageCircle, QrCode, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, Laptop, Loader2, MapPin, MessageCircle, QrCode, Settings2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { OrganizationAvatar } from "@/components/organizations/organization-avatar";
@@ -52,7 +52,7 @@ export function ProjectDetailsView({
 }: {
   project: ProjectView;
   organization: { name: string; logoUrl: string | null } | null;
-  viewer: { role: UserRole; isMember: boolean } | null;
+  viewer: { role: UserRole; isMember: boolean; manages?: boolean } | null;
   initialApplication: Application | null;
   whatsappGroupUrl: string | null;
 }) {
@@ -60,7 +60,8 @@ export function ProjectDetailsView({
   const copy = t.volunteer.project;
   const taken = Math.max(project.capacity - project.availablePlaces, 0);
   const benefits = project.benefits.filter(isProjectBenefit);
-  const showBar = !viewer || viewer.role === "volunteer";
+  const manages = Boolean(viewer?.manages);
+  const showBar = manages || !viewer || viewer.role === "volunteer";
 
   return (
     <div className="mx-auto w-full max-w-[640px] bg-surface md:my-6 md:overflow-hidden md:rounded-card md:border md:border-hairline">
@@ -130,9 +131,27 @@ export function ProjectDetailsView({
         ) : null}
       </main>
 
-      {showBar ? (
+      {manages ? (
+        <StaffBar projectId={project.id} />
+      ) : showBar ? (
         <ApplyBar project={project} organization={organization} viewer={viewer} initialApplication={initialApplication} />
       ) : null}
+    </div>
+  );
+}
+
+/** For staff of the project's organization: the way back to the staff page. */
+function StaffBar({ projectId }: { projectId: string }) {
+  const { t } = useLanguage();
+  const copy = t.coordinator.project;
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-surface">
+      <div className="safe-bottom mx-auto w-full max-w-[640px] px-4 pt-3 md:px-6">
+        <p className="mb-2.5 text-sm leading-5 text-ink-secondary">{copy.staffBar}</p>
+        <Button asChild size="lg" className="w-full">
+          <Link href={`/coordinator/projects/${projectId}`}><Settings2 />{copy.manage}</Link>
+        </Button>
+      </div>
     </div>
   );
 }
