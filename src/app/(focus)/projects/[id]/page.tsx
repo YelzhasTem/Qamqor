@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProjectDetailsView } from "@/components/projects/project-details-view";
-import { getCurrentProfile } from "@/lib/auth";
+import { getCurrentProfile, getStaffMembership } from "@/lib/auth";
 import { getServerDictionary } from "@/lib/i18n/server";
 import { getProjectById } from "@/lib/queries/projects";
 import { createClient } from "@/lib/supabase/server";
@@ -14,8 +14,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [project, profile] = await Promise.all([getProjectById(id), getCurrentProfile()]);
+  const [project, profile, membership] = await Promise.all([getProjectById(id), getCurrentProfile(), getStaffMembership()]);
   if (!project) notFound();
+  // Staff of the project's organization get a bar that leads to the staff page.
+  const manages = Boolean(membership && project.organization_id && membership.organization.id === project.organization_id);
 
   const supabase = await createClient();
   const organization = project.organization_id
@@ -65,7 +67,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         open,
       }}
       organization={organization ? { name: organization.name, logoUrl: organization.logo_url } : null}
-      viewer={profile ? { role: profile.role, isMember } : null}
+      viewer={profile ? { role: profile.role, isMember, manages } : null}
       initialApplication={application}
       whatsappGroupUrl={whatsappGroupUrl}
     />

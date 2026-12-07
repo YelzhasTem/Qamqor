@@ -155,17 +155,35 @@ isOneToOne: false
                   ]
                 },"project_applications": {
                   Row: {
-                    "applied_at": string,"checkin_code": string | null,"id": string,"project_id": string,"status": Database["public"]['Enums']["application_status"],"updated_at": string,"volunteer_id": string
+                    "applied_at": string,"checked_in_at": string | null,"checked_in_by": string | null,"checkin_code": string | null,"id": string,"project_id": string,"status": Database["public"]['Enums']["application_status"],"updated_at": string,"volunteer_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "applied_at"?: string,"checkin_code"?: string | null,"id"?: string,"project_id": string,"status"?: Database["public"]['Enums']["application_status"],"updated_at"?: string,"volunteer_id": string
+                    "applied_at"?: string,"checked_in_at"?: string | null,"checked_in_by"?: string | null,"checkin_code"?: string | null,"id"?: string,"project_id": string,"status"?: Database["public"]['Enums']["application_status"],"updated_at"?: string,"volunteer_id": string
                   }
                   Update: {
-                    "applied_at"?: string,"checkin_code"?: string | null,"id"?: string,"project_id"?: string,"status"?: Database["public"]['Enums']["application_status"],"updated_at"?: string,"volunteer_id"?: string
+                    "applied_at"?: string,"checked_in_at"?: string | null,"checked_in_by"?: string | null,"checkin_code"?: string | null,"id"?: string,"project_id"?: string,"status"?: Database["public"]['Enums']["application_status"],"updated_at"?: string,"volunteer_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "project_applications_checked_in_by_fkey"
+      columns: ["checked_in_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_applications_checked_in_by_fkey"
+      columns: ["checked_in_by"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_applications_checked_in_by_fkey"
+      columns: ["checked_in_by"]
+isOneToOne: false
+      referencedRelation: "public_volunteer_profiles"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "project_applications_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -237,9 +255,9 @@ isOneToOne: true
                   ]
                 },"projects": {
                   Row: {
-                    "address": string | null,"benefits": (string)[],"category": string,"city": string,"coordinator_id": string,"cover_url": string | null,"created_at": string,"description": string,"end_date": string,"format": Database["public"]['Enums']["project_format"],"id": string,"organization_id": string | null,"required_volunteers": number,"requirements": string | null,"start_date": string,"status": Database["public"]['Enums']["project_status"],"title": string,"updated_at": string,"volunteer_hours": number
+                    "address": string | null,"benefits": (string)[],"category": string,"city": string,"coordinator_id": string,"cover_url": string | null,"created_at": string,"description": string,"end_date": string,"format": Database["public"]['Enums']["project_format"],"id": string,"organization_id": string | null,"required_volunteers": number,"requirements": string | null,"start_date": string,"status": Database["public"]['Enums']["project_status"],"title": string,"updated_at": string,"volunteer_hours": number,"assert_checkin_open": undefined | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "assert_checkin_open"
                   Insert: {
                     "address"?: string | null,"benefits"?: (string)[],"category": string,"city": string,"coordinator_id": string,"cover_url"?: string | null,"created_at"?: string,"description": string,"end_date": string,"format"?: Database["public"]['Enums']["project_format"],"id"?: string,"organization_id"?: string | null,"required_volunteers"?: number,"requirements"?: string | null,"start_date": string,"status"?: Database["public"]['Enums']["project_status"],"title": string,"updated_at"?: string,"volunteer_hours"?: number
                   }
@@ -469,6 +487,8 @@ isOneToOne: false
 "apply_to_project":
 { Args: { "target": string }; Returns: {
               "applied_at": string,
+"checked_in_at": string | null,
+"checked_in_by": string | null,
 "checkin_code": string | null,
 "id": string,
 "project_id": string,
@@ -482,9 +502,54 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"assert_checkin_open":
+{ Args: { "project_row": Omit<Database["public"]['Tables']["projects"]['Row'], Database["public"]['Tables']["projects"]['ComputedFields']> }; Returns: undefined
+                           },
+"check_in":
+{ Args: { "code": string }; Returns: Database["public"]['CompositeTypes']["checkin_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "checkin_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"checkin_preview":
+{ Args: { "code": string }; Returns: Database["public"]['CompositeTypes']["checkin_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "checkin_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"checkin_result_for":
+{ Args: { "application_id": string,"outcome": string }; Returns: Database["public"]['CompositeTypes']["checkin_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "checkin_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "complete_onboarding":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"find_checkin_application":
+{ Args: { "caller": string,"code": string }; Returns: {
+              "applied_at": string,
+"checked_in_at": string | null,
+"checked_in_by": string | null,
+"checkin_code": string | null,
+"id": string,
+"project_id": string,
+"status": Database["public"]['Enums']["application_status"],
+"updated_at": string,
+"volunteer_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "project_applications"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "has_current_project_application":
 { Args: { "target_project_id": string }; Returns: boolean
                            },
@@ -493,6 +558,9 @@ isOneToOne: false
                            },
 "is_coordinator":
 { Args: { "user_id"?: string }; Returns: boolean
+                           },
+"is_org_staff":
+{ Args: { "target_org": string,"target_user"?: string }; Returns: boolean
                            },
 "join_organization":
 { Args: { "target": string }; Returns: {
@@ -510,14 +578,41 @@ isOneToOne: false
 "leave_organization":
 { Args: { "target": string }; Returns: number
                            },
+"manages_project":
+{ Args: { "target_project": string,"target_user"?: string }; Returns: boolean
+                           },
 "new_checkin_code":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"organization_project_stats":
+{ Args: { "target_org": string }; Returns: {
+              "approved": number,"attended": number,"completed": number,"pending": number,"pending_hours": number,"project_id": string,"rejected": number
+            }[]
+                           },
+"organization_summary":
+{ Args: { "target_org": string }; Returns: {
+              "confirmed_hours": number,"events_held": number,"volunteers": number
+            }[]
+                           },
+"organization_volunteers":
+{ Args: { "page_offset"?: number,"page_size"?: number,"search"?: string,"target_org": string }; Returns: {
+              "avatar_url": string,"confirmed_hours": number,"events_attended": number,"full_name": string,"id": string,"joined_at": string,"total_count": number
+            }[]
                            },
 "owns_project":
 { Args: { "target_project_id": string,"user_id"?: string }; Returns: boolean
                            },
+"project_has_applications":
+{ Args: { "target_project": string }; Returns: boolean
+                           },
 "project_has_capacity":
 { Args: { "target_project_id": string }; Returns: boolean
+                           },
+"set_application_status":
+{ Args: { "application_ids": (string)[],"new_status": Database["public"]['Enums']["application_status"] }; Returns: number
+                           },
+"set_hours":
+{ Args: { "application_ids": (string)[],"decision": string,"hours_values"?: (number)[] }; Returns: number
                            },
 "volunteer_feed":
 { Args: { "page_offset"?: number,"page_size"?: number,"scope"?: string }; Returns: {
@@ -529,7 +624,9 @@ isOneToOne: false
             "application_status": "pending"|"approved"|"rejected"|"attended"|"completed","hour_status": "pending"|"confirmed"|"rejected","org_role": "volunteer"|"coordinator"|"head","project_format": "online"|"offline","project_status": "draft"|"published"|"completed"|"cancelled","user_role": "volunteer"|"coordinator"|"admin"
           }
           CompositeTypes: {
-            [_ in never]: never
+            "checkin_result": {
+                        "outcome": string | null,"application_id": string | null,"application_status": Database["public"]['Enums']["application_status"] | null,"volunteer_id": string | null,"volunteer_name": string | null,"volunteer_avatar_url": string | null,"project_id": string | null,"project_title": string | null,"project_status": Database["public"]['Enums']["project_status"] | null,"start_date": string | null,"end_date": string | null,"address": string | null,"checked_in_at": string | null
+                      }
           }
         }
 }

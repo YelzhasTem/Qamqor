@@ -14,9 +14,9 @@ Every e-mail uses the reserved test domain `demo.qamqor.test`; no message can le
 
 ## Organizations, heads and coordinators
 
-Heads and coordinators have `profiles.role = coordinator` so today's coordinator screens work, and the matching role in `organization_members`.
+Heads and coordinators have `profiles.role = coordinator` and the matching role (`head` or `coordinator`) in `organization_members`. That membership is what makes someone staff: all staff of an organization manage all of its projects, and a head can do everything a coordinator can.
 
-| Organization | Head | Coordinator (owns the projects) |
+| Organization | Head | Coordinator |
 | --- | --- | --- |
 | Демо · Помощь людям | `head.help@demo.qamqor.test` (Бауыржан Әлиев) | `coordinator.help@demo.qamqor.test` (Айжан Токтарова) |
 | Демо · Экология | `head.eco@demo.qamqor.test` (Жанна Мусина) | `coordinator.eco@demo.qamqor.test` (Ринат Хамитов) |
@@ -24,7 +24,7 @@ Heads and coordinators have `profiles.role = coordinator` so today's coordinator
 
 ## Volunteers
 
-Volunteers 01–21 belong to one organization, 22–35 to two or three, and 36–40 to none. Those last five have not finished onboarding, so signing in sends them to the organization picker.
+Volunteers 01–21 belong to one organization, 22–35 to two or three, and 36–40 to none. Those five have not finished onboarding, so signing in sends them to the organization picker. Volunteers 41–60 belong to «Помощь людям» only, so that organization has 36 volunteers.
 
 | E-mail | Name | Organizations |
 | --- | --- | --- |
@@ -68,6 +68,26 @@ Volunteers 01–21 belong to one organization, 22–35 to two or three, and 36�
 | `volunteer38@demo.qamqor.test` | Іңкәр Нұрланқызы | — (не прошёл выбор организаций) |
 | `volunteer39@demo.qamqor.test` | Дмитрий Ли | — (не прошёл выбор организаций) |
 | `volunteer40@demo.qamqor.test` | Гүлнұр Сәрсенбаева | — (не прошёл выбор организаций) |
+| `volunteer41@demo.qamqor.test` | Нұрсұлтан Әбілов | Помощь людям |
+| `volunteer42@demo.qamqor.test` | Айым Қасенова | Помощь людям |
+| `volunteer43@demo.qamqor.test` | Ернұр Төлеуов | Помощь людям |
+| `volunteer44@demo.qamqor.test` | Мөлдір Байғабылова | Помощь людям |
+| `volunteer45@demo.qamqor.test` | Темірлан Ахатов | Помощь людям |
+| `volunteer46@demo.qamqor.test` | Аяжан Сұлтанова | Помощь людям |
+| `volunteer47@demo.qamqor.test` | Бауыржан Ермеков | Помощь людям |
+| `volunteer48@demo.qamqor.test` | Лаура Жақсыбекова | Помощь людям |
+| `volunteer49@demo.qamqor.test` | Ринат Сағындықов | Помощь людям |
+| `volunteer50@demo.qamqor.test` | Диляра Хасанова | Помощь людям |
+| `volunteer51@demo.qamqor.test` | Арсен Мұратов | Помощь людям |
+| `volunteer52@demo.qamqor.test` | Зарина Алимова | Помощь людям |
+| `volunteer53@demo.qamqor.test` | Еркебұлан Досжанов | Помощь людям |
+| `volunteer54@demo.qamqor.test` | Камилла Нұрова | Помощь людям |
+| `volunteer55@demo.qamqor.test` | Владислав Ким | Помощь людям |
+| `volunteer56@demo.qamqor.test` | Асем Жұмаділова | Помощь людям |
+| `volunteer57@demo.qamqor.test` | Дамир Рахимов | Помощь людям |
+| `volunteer58@demo.qamqor.test` | Інжу Сейітова | Помощь людям |
+| `volunteer59@demo.qamqor.test` | Алмас Құрманов | Помощь людям |
+| `volunteer60@demo.qamqor.test` | Карина Оразбаева | Помощь людям |
 
 ## Projects
 
@@ -75,8 +95,8 @@ Dates are computed from the day you run the seed, so the demo never goes stale.
 
 | Organization | Project | State |
 | --- | --- | --- |
-| Помощь людям | Сбор продуктовых наборов для пожилых | completed, three weeks ago |
-| Помощь людям | Ярмарка вещей для семей с детьми | published, happening today |
+| Помощь людям | Сбор продуктовых наборов для пожилых | completed, three weeks ago; hours of three participants still wait for confirmation |
+| Помощь людям | Ярмарка вещей для семей с детьми | published, today 09:00–19:00; 30 places, 24 approved (11 already checked in), 9 new applications |
 | Помощь людям | Чтение книг в доме престарелых | published, in 4 days |
 | Экология | Субботник у Большого Алматинского озера | completed, 9 days ago |
 | Экология | Посадка деревьев в парке Демо | published, in 6 days |
@@ -89,14 +109,31 @@ Applications exist in every status (pending, approved, rejected, attended, compl
 
 ## Trying the volunteer app
 
-Each approved application has its own check-in code; the database creates it on approval and the volunteer sees it as a QR on `/qr`. The QR encodes `http://localhost:3000/checkin/<code>` (`NEXT_PUBLIC_APP_URL` + `/checkin/` + code). The check-in page itself belongs to Part 3.
+Each approved application has its own check-in code; the database creates it on approval and the volunteer sees it as a QR on `/qr`. The QR encodes `http://localhost:3000/checkin/<code>` (`NEXT_PUBLIC_APP_URL` + `/checkin/` + code); staff scan it in the app or open the link.
 
 Good starting points:
 
 | Account | What to look at |
 | --- | --- |
-| `volunteer10` | Feed with a "today" next-event card, an approved application, its QR, hours and a certificate. |
-| `volunteer01` | One organization; apply to «Чтение книг в доме престарелых», then approve as `coordinator.help` and watch `/qr` turn into «Вы отмечены» after «Отметить участие». |
+| `volunteer33` | Feed with a "today" next-event card, an approved application and its QR for «Ярмарка вещей». |
+| `volunteer10` | Already checked in today («Вы отмечены»), plus confirmed hours and a certificate from a past project. |
+| `volunteer01` | One organization; apply to «Чтение книг в доме престарелых», then approve it as `coordinator.help` in «Заявки»; the volunteer's `/qr` shows the code. |
 | `volunteer23`, `volunteer24` | Pending applications (cancel them from the project page or `/applications`); `volunteer24` belongs to three organizations, so leaving one in `/profile` shows how many applications it will cancel. |
 | `volunteer14` | «Пункт раздельного сбора на фестивале» is full: the bar shows «Мест нет». |
 | `volunteer36`–`volunteer40` | No organizations: the organization picker, then an empty «Мои организации» feed; applying to a project joins its organization. |
+
+## Trying the coordinator app
+
+Sign in as `coordinator.help@demo.qamqor.test` (or `head.help`, who sees the same). On a phone-sized window you get the staff tab bar; from 1024px wide, the web cabinet with a sidebar.
+
+| Where | What to try |
+| --- | --- |
+| «Сегодня» (`/cabinet`) | «Ярмарка вещей» is today: «Отмечено 11 из 24». Below it are the newest applications (approve or decline in place) and «Подтвердите часы» for the past project. |
+| «Заявки» | Nine new applications to «Ярмарка вещей». Select several and approve them at once; the bar warns when you select more people than there are free places. |
+| Scanner (`/coordinator/scan`) | Needs a camera and https on a real phone (see docs/LOCAL.md). On a laptop, open the QR of `volunteer33` on `/qr` on a second device, or copy its link and open `/checkin/<code>` as staff. |
+| Project page → «Участники» | Mark people by hand, undo a mark. |
+| «Сбор продуктовых наборов» → «Часы» | Three participants wait for hours; change one value and «Подтвердить всем», or «Не подтверждать». Confirmed hours cannot be changed afterwards. |
+| «Проекты» → «Создать проект» | The form shows «Организация: Демо · Помощь людям»; publish it and sign in as `volunteer01` to see it in «Мои организации». |
+| «Волонтёры» | Search by name, open a volunteer to see their history with the organization. No phone numbers or e-mails are shown to staff yet. |
+
+`coordinator.eco` and `coordinator.animals` see only their own organizations; a code from another organization shows «Код не найден или относится к другой организации».

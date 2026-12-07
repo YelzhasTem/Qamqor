@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { coordinator } from "@/lib/i18n/dictionaries/coordinator";
 import { projectBenefitValues } from "@/lib/project-benefits";
 
 export const projectCities = ["Алматы", "Астана", "Шымкент"] as const;
@@ -37,38 +38,59 @@ export const profileSchema = z.object({
   bio: z.string().trim().max(1000).optional().or(z.literal("")),
 });
 
-export const projectSchema = z.object({
-  title: z.string().trim().min(3, "Минимум 3 символа").max(160),
-  description: z.string().trim().min(20, "Расскажите о проекте подробнее").max(6000),
-  category: z.string().trim().min(2, "Выберите категорию").max(80),
-  city: z.enum(projectCities, { error: "Выберите город" }),
-  address: z.string().trim().max(300).optional().or(z.literal("")),
-  format: z.enum(["online", "offline"]),
-  start_date: z.string().min(1, "Укажите дату начала"),
-  end_date: z.string().min(1, "Укажите дату окончания"),
-  volunteer_hours: z.coerce.number().min(0).max(1000),
-  required_volunteers: z.coerce.number().int().min(1).max(100000),
-  benefits: z.array(z.enum(projectBenefitValues)).min(1, "Выберите хотя бы один пункт"),
-  whatsapp_group_url: z.string().trim().url("Введите корректную ссылку").refine((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" && url.hostname === "chat.whatsapp.com" && url.pathname.length > 1;
-    } catch {
-      return false;
-    }
-  }, "Используйте ссылку-приглашение вида https://chat.whatsapp.com/..."),
-  requirements: z.string().trim().max(2000).optional().or(z.literal("")),
-  status: z.enum(["draft", "published"]),
-}).superRefine((data, ctx) => {
-  if (new Date(data.end_date) < new Date(data.start_date)) ctx.addIssue({ code: "custom", message: "Дата окончания должна быть позже даты начала", path: ["end_date"] });
-  if (data.format === "offline" && !data.address) ctx.addIssue({ code: "custom", message: "Укажите адрес", path: ["address"] });
-  if (data.benefits.includes("volunteer_hours") && data.volunteer_hours <= 0) ctx.addIssue({ code: "custom", message: "Укажите количество волонтёрских часов", path: ["volunteer_hours"] });
-});
+/** Messages of the project form; t.coordinator.form.validation in every language. */
+export type ProjectValidationMessages = {
+  titleShort: string;
+  titleLong: string;
+  descriptionShort: string;
+  descriptionLong: string;
+  category: string;
+  city: string;
+  addressLong: string;
+  address: string;
+  start: string;
+  end: string;
+  endBeforeStart: string;
+  hours: string;
+  hoursRange: string;
+  capacity: string;
+  benefits: string;
+  whatsapp: string;
+  requirementsLong: string;
+};
 
-export const hoursSchema = z.object({
-  applicationId: z.uuid(),
-  volunteerId: z.uuid(),
-  projectId: z.uuid(),
-  hours: z.coerce.number().min(0).max(1000),
-  status: z.enum(["pending", "confirmed", "rejected"]),
-});
+function isWhatsappInvite(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "chat.whatsapp.com" && url.pathname.length > 1;
+  } catch {
+    return false;
+  }
+}
+
+/** The project form schema with messages in the reader's language. */
+export function buildProjectSchema(m: ProjectValidationMessages) {
+  return z.object({
+    title: z.string().trim().min(3, m.titleShort).max(160, m.titleLong),
+    description: z.string().trim().min(20, m.descriptionShort).max(6000, m.descriptionLong),
+    category: z.string().trim().min(2, m.category).max(80, m.category),
+    city: z.enum(projectCities, { error: m.city }),
+    address: z.string().trim().max(300, m.addressLong).optional().or(z.literal("")),
+    format: z.enum(["online", "offline"]),
+    start_date: z.string().min(1, m.start),
+    end_date: z.string().min(1, m.end),
+    volunteer_hours: z.coerce.number({ error: m.hoursRange }).min(0, m.hoursRange).max(1000, m.hoursRange),
+    required_volunteers: z.coerce.number({ error: m.capacity }).int(m.capacity).min(1, m.capacity).max(100000, m.capacity),
+    benefits: z.array(z.enum(projectBenefitValues)).min(1, m.benefits),
+    whatsapp_group_url: z.string().trim().refine(isWhatsappInvite, m.whatsapp),
+    requirements: z.string().trim().max(2000, m.requirementsLong).optional().or(z.literal("")),
+    status: z.enum(["draft", "published"]),
+  }).superRefine((data, ctx) => {
+    if (data.start_date && data.end_date && data.end_date <= data.start_date) ctx.addIssue({ code: "custom", message: m.endBeforeStart, path: ["end_date"] });
+    if (data.format === "offline" && !data.address) ctx.addIssue({ code: "custom", message: m.address, path: ["address"] });
+    if (data.benefits.includes("volunteer_hours") && data.volunteer_hours <= 0) ctx.addIssue({ code: "custom", message: m.hours, path: ["volunteer_hours"] });
+  });
+}
+
+/** Server-side check of the project form (Russian messages; the action only reports invalid_input). */
+export const projectSchema = buildProjectSchema(coordinator.ru.form.validation);

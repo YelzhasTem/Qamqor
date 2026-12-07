@@ -24,10 +24,10 @@ async function check(name, fn) {
   results.push(name);
 }
 
-async function createOrg(status) {
+async function createOrg(status, label = status) {
   const { data, error } = await admin
     .from("organizations")
-    .insert({ slug: `access-test-${status}-${suffix}`, name: `Access test ${status} ${suffix}`, summary: "Temporary", category: "Другое", status })
+    .insert({ slug: `access-test-${label}-${suffix}`, name: `Access test ${label} ${suffix}`, summary: "Temporary", category: "Другое", status })
     .select("id")
     .single();
   assert.ifError(error);
@@ -214,8 +214,13 @@ try {
     const start = Date.now() - 3 * 86_400_000;
     assert.ifError((await admin.from("projects").update({ start_date: new Date(start).toISOString(), end_date: new Date(start + 3_600_000).toISOString() }).eq("id", projectId)).error);
   };
+  // Approvals and rejections go through set_application_status as staff. Other
+  // moves are test setup only and use the service role (the API has no direct
+  // update path for any client role since Part 3).
   const approve = async (applicationId, status = "approved") => {
-    const { error } = await coordinator.from("project_applications").update({ status }).eq("id", applicationId);
+    const { error } = ["approved", "rejected"].includes(status)
+      ? await coordinator.rpc("set_application_status", { application_ids: [applicationId], new_status: status })
+      : await admin.from("project_applications").update({ status }).eq("id", applicationId);
     assert.ifError(error);
     const { data } = await admin.from("project_applications").select("status, checkin_code").eq("id", applicationId).single();
     assert.equal(data.status, status);
@@ -380,6 +385,390 @@ try {
     const again = await leaver.client.rpc("leave_organization", { target: activeOrg });
     assert.ifError(again.error);
     assert.equal(again.data, 0);
+  });
+
+  // Part 3: staff of an organization ------------------------------------------
+
+  const expectError = (result, code, label) => {
+    assert(result.error, `${label}: expected ${code}, got success`);
+    if (code) assert.equal(result.error.message, code, `${label}: expected ${code}, got ${result.error.message}`);
+  };
+  const staffUser = async (label, org, role) => {
+    const person = await extraVolunteer(label);
+    assert.ifError((await admin.from("profiles").update({ role: "coordinator" }).eq("id", person.id)).error);
+    assert.ifError((await admin.from("organization_members").insert({ organization_id: org, user_id: person.id, role })).error);
+    return person;
+  };
+  const statusOf = async (id) => (await admin.from("project_applications").select("status, checkin_code, checked_in_at, checked_in_by").eq("id", id).single()).data;
+  const setStatus = (client, ids, status) => client.rpc("set_application_status", { application_ids: ids, new_status: status });
+  // Starts an hour ago (check-in open today) unless told otherwise.
+  const staffProject = async (client, ownerId, label, { capacity = 5, hours = 2, startsInHours = -1, publish = true } = {}) => {
+    const start = Date.now() + startsInHours * 3_600_000;
+    const { data, error } = await client.from("projects").insert({
+      coordinator_id: ownerId,
+      organization_id: activeOrg,
+      title: `Access staff ${label} ${suffix}`.slice(0, 160),
+      description: "Temporary project for the staff access checks.",
+      category: "Другое",
+      city: "Алматы",
+      address: "Test address",
+      start_date: new Date(start).toISOString(),
+      end_date: new Date(start + 6 * 3_600_000).toISOString(),
+      volunteer_hours: hours,
+      benefits: hours > 0 ? ["volunteer_hours"] : ["meals"],
+      required_volunteers: capacity,
+      status: "draft",
+    }).select("id").single();
+    assert.ifError(error);
+    assert.ifError((await client.from("project_whatsapp_groups").insert({ project_id: data.id, whatsapp_group_url: "https://chat.whatsapp.com/AccessStaffTest" })).error);
+    if (publish) assert.ifError((await client.from("projects").update({ status: "published" }).eq("id", data.id)).error);
+    return data.id;
+  };
+  const applyAs = async (person, projectId) => {
+    const { data, error } = await person.client.rpc("apply_to_project", { target: projectId });
+    assert.ifError(error);
+    return data.id;
+  };
+
+  const otherOrg = await createOrg("active", "other");
+  const colleague = await staffUser("head", activeOrg, "head");
+  const foreign = await staffUser("foreign", otherOrg, "coordinator");
+  const p3 = [];
+  for (const label of ["v1", "v2", "v3", "v4", "v5", "v6"]) {
+    const person = await extraVolunteer(`p3-${label}`);
+    assert.ifError((await person.client.rpc("join_organization", { target: activeOrg })).error);
+    p3.push(person);
+  }
+
+  const draftProject = await staffProject(coordinator, coordinatorId, "draft", { publish: false });
+  const eventProject = await staffProject(coordinator, coordinatorId, "event", { capacity: 3 });
+  const eventApps = [];
+  for (const person of p3.slice(0, 5)) eventApps.push(await applyAs(person, eventProject));
+
+  await check("staff create projects only in their own organization, as drafts, and never without one", async () => {
+    const base = { coordinator_id: coordinatorId, title: `Access forbidden ${suffix}`, description: "Temporary project for the staff access checks.", category: "Другое", city: "Алматы", address: "x", start_date: new Date().toISOString(), end_date: new Date(Date.now() + 3_600_000).toISOString(), required_volunteers: 1, volunteer_hours: 0, benefits: ["meals"], status: "draft" };
+    expectError(await coordinator.from("projects").insert({ ...base, organization_id: null }), null, "no organization");
+    expectError(await coordinator.from("projects").insert({ ...base, organization_id: otherOrg }), null, "other organization");
+    expectError(await coordinator.from("projects").insert({ ...base, organization_id: activeOrg, status: "published" }), null, "published on insert");
+    expectError(await coordinator.from("projects").insert({ ...base, organization_id: activeOrg, coordinator_id: colleague.id }), null, "someone else as coordinator_id");
+    expectError(await member.client.from("projects").insert({ ...base, organization_id: activeOrg, coordinator_id: member.id }), null, "volunteer");
+  });
+
+  await check("a second staff member of the same organization manages a colleague's project", async () => {
+    const { data: draft } = await colleague.client.from("projects").select("id, status").eq("id", draftProject).single();
+    assert.equal(draft?.status, "draft");
+    const { data: updated, error } = await colleague.client.from("projects").update({ title: `Access staff renamed ${suffix}` }).eq("id", draftProject).select("id");
+    assert.ifError(error);
+    assert.equal(updated.length, 1);
+    const { data: applications } = await colleague.client.from("project_applications").select("id").eq("project_id", eventProject);
+    assert.equal(applications.length, eventApps.length);
+    assert.ifError((await setStatus(colleague.client, [eventApps[0]], "approved")).error);
+    assert.equal((await statusOf(eventApps[0])).status, "approved");
+  });
+
+  await check("staff read every membership row of their organization; nobody else gains read access", async () => {
+    const { data: own } = await colleague.client.from("organization_members").select("user_id").eq("organization_id", activeOrg);
+    assert(own.length >= 8, `expected all members, got ${own.length}`);
+    const { data: foreignView } = await foreign.client.from("organization_members").select("user_id").eq("organization_id", activeOrg);
+    assert.equal(foreignView.length, 0);
+    const { data: volunteerView } = await p3[0].client.from("organization_members").select("user_id").eq("organization_id", activeOrg);
+    assert.deepEqual(volunteerView.map((row) => row.user_id), [p3[0].id]);
+  });
+
+  await check("staff of another organization read nothing of it and every function refuses them", async () => {
+    const code = (await statusOf(eventApps[0])).checkin_code;
+    assert((await foreign.client.from("projects").select("id").eq("id", draftProject)).data.length === 0, "draft");
+    assert((await foreign.client.from("project_applications").select("id, checkin_code").eq("project_id", eventProject)).data.length === 0, "applications and codes");
+    assert((await foreign.client.from("project_applications").select("id").eq("checkin_code", code)).data.length === 0, "code lookup");
+    assert((await foreign.client.from("volunteer_hours").select("id").eq("project_id", eventProject)).data.length === 0, "hours");
+    assert((await foreign.client.from("project_whatsapp_groups").select("project_id").eq("project_id", eventProject)).data.length === 0, "whatsapp");
+    expectError(await setStatus(foreign.client, [eventApps[1]], "approved"), "application_not_found", "set_application_status");
+    expectError(await foreign.client.rpc("check_in", { code }), "checkin_not_found", "check_in");
+    expectError(await foreign.client.rpc("checkin_preview", { code }), "checkin_not_found", "checkin_preview");
+    expectError(await foreign.client.rpc("set_hours", { application_ids: [eventApps[0]], decision: "confirm" }), "application_not_found", "set_hours");
+    expectError(await foreign.client.rpc("organization_volunteers", { target_org: activeOrg }), "not_staff", "organization_volunteers");
+    assert.equal((await foreign.client.from("projects").update({ title: "Hijacked" }).eq("id", eventProject).select("id")).data.length, 0, "update");
+    assert.equal((await foreign.client.from("projects").delete().eq("id", draftProject).select("id")).data.length, 0, "delete");
+    assert.equal((await statusOf(eventApps[1])).status, "pending");
+  });
+
+  await check("a volunteer cannot call any staff function", async () => {
+    const code = (await statusOf(eventApps[0])).checkin_code;
+    const person = p3[1];
+    expectError(await setStatus(person.client, [eventApps[2]], "approved"), "application_not_found", "set_application_status");
+    expectError(await person.client.rpc("check_in", { code }), "checkin_not_found", "check_in");
+    expectError(await person.client.rpc("checkin_preview", { code }), "checkin_not_found", "checkin_preview");
+    expectError(await person.client.rpc("set_hours", { application_ids: [eventApps[0]], decision: "confirm" }), "application_not_found", "set_hours");
+    expectError(await person.client.rpc("organization_volunteers", { target_org: activeOrg }), "not_staff", "organization_volunteers");
+    for (const fn of ["set_application_status", "check_in", "checkin_preview", "set_hours", "organization_volunteers"]) {
+      const { error } = await anon.rpc(fn, {});
+      assert(error, `anon must not execute ${fn}`);
+    }
+  });
+
+  await check("direct updates of project_applications are refused for every client role", async () => {
+    for (const [label, client] of [["anon", anon], ["volunteer", p3[2].client], ["staff", coordinator], ["head", colleague.client]]) {
+      const result = await client.from("project_applications").update({ status: "approved" }).eq("id", eventApps[2]).select("id");
+      assert(result.error || (result.data?.length ?? 0) === 0, `${label} updated an application directly`);
+      const checkin = await client.from("project_applications").update({ checked_in_at: new Date().toISOString() }).eq("id", eventApps[2]).select("id");
+      assert(checkin.error || (checkin.data?.length ?? 0) === 0, `${label} wrote checked_in_at`);
+    }
+    assert.equal((await statusOf(eventApps[2])).status, "pending");
+  });
+
+  await check("direct writes to volunteer_hours are refused for every client role", async () => {
+    for (const [label, client] of [["anon", anon], ["volunteer", p3[0].client], ["staff", coordinator], ["head", colleague.client]]) {
+      const insert = await client.from("volunteer_hours").insert({ volunteer_id: p3[0].id, project_id: eventProject, hours: 2, status: "confirmed", confirmed_by: coordinatorId });
+      assert(insert.error, `${label} inserted hours`);
+      const update = await client.from("volunteer_hours").update({ status: "confirmed" }).eq("project_id", eventProject).select("id");
+      assert(update.error || (update.data?.length ?? 0) === 0, `${label} updated hours`);
+      const remove = await client.from("volunteer_hours").delete().eq("project_id", eventProject).select("id");
+      assert(remove.error || (remove.data?.length ?? 0) === 0, `${label} deleted hours`);
+    }
+  });
+
+  await check("approving beyond capacity changes nothing (project_full)", async () => {
+    // 3 places, 1 approved: approving 3 more must fail as a whole.
+    expectError(await setStatus(coordinator, eventApps.slice(1, 4), "approved"), "project_full", "over capacity");
+    for (const id of eventApps.slice(1, 4)) assert.equal((await statusOf(id)).status, "pending");
+    assert.ifError((await setStatus(coordinator, eventApps.slice(1, 3), "approved")).error);
+    expectError(await setStatus(coordinator, [eventApps[3]], "approved"), "project_full", "full");
+  });
+
+  await check("every allowed status move works and the check-in fields follow attended", async () => {
+    // eventApps: 0,1,2 approved; 3,4 pending.
+    assert.ifError((await setStatus(coordinator, [eventApps[3]], "rejected")).error); // pending -> rejected
+    assert.ifError((await setStatus(coordinator, [eventApps[2]], "rejected")).error); // approved -> rejected
+    assert.equal((await statusOf(eventApps[2])).checkin_code, null);
+    assert.ifError((await setStatus(coordinator, [eventApps[3]], "approved")).error); // rejected -> approved
+    assert.ifError((await setStatus(coordinator, [eventApps[1]], "attended")).error); // approved -> attended (manual mark)
+    const marked = await statusOf(eventApps[1]);
+    assert.equal(marked.status, "attended");
+    assert(marked.checked_in_at, "checked_in_at set by the manual mark");
+    assert.equal(marked.checked_in_by, coordinatorId);
+    assert.ifError((await setStatus(coordinator, [eventApps[1]], "approved")).error); // attended -> approved (undo)
+    const undone = await statusOf(eventApps[1]);
+    assert.equal(undone.checked_in_at, null);
+    assert.equal(undone.checked_in_by, null);
+    assert(undone.checkin_code, "the code stays after the undo");
+  });
+
+  await check("three forbidden moves fail: pending -> attended, rejected -> attended, approved -> completed", async () => {
+    expectError(await setStatus(coordinator, [eventApps[4]], "attended"), "invalid_transition", "pending -> attended");
+    expectError(await setStatus(coordinator, [eventApps[2]], "attended"), "invalid_transition", "rejected -> attended");
+    expectError(await setStatus(coordinator, [eventApps[0]], "completed"), "invalid_transition", "approved -> completed");
+    expectError(await setStatus(coordinator, [eventApps[0]], "pending"), "invalid_transition", "approved -> pending");
+    assert.deepEqual([(await statusOf(eventApps[4])).status, (await statusOf(eventApps[2])).status, (await statusOf(eventApps[0])).status], ["pending", "rejected", "approved"]);
+  });
+
+  await check("a call that mixes two projects fails and changes nothing", async () => {
+    const other = await staffProject(coordinator, coordinatorId, "mixed");
+    const otherApp = await applyAs(p3[5], other);
+    expectError(await setStatus(coordinator, [eventApps[4], otherApp], "rejected"), "mixed_projects", "mixed");
+    assert.equal((await statusOf(eventApps[4])).status, "pending");
+    assert.equal((await statusOf(otherApp)).status, "pending");
+    expectError(await coordinator.rpc("set_hours", { application_ids: [eventApps[0], otherApp], decision: "reject" }), "mixed_projects", "mixed hours");
+  });
+
+  await check("staff cannot approve or check in their own application", async () => {
+    const insider = p3[5];
+    const project = await staffProject(coordinator, coordinatorId, "own");
+    const own = await applyAs(insider, project);
+    // The volunteer later becomes staff of the same organization.
+    assert.ifError((await admin.from("organization_members").update({ role: "coordinator" }).eq("organization_id", activeOrg).eq("user_id", insider.id)).error);
+    expectError(await setStatus(insider.client, [own], "approved"), "own_application", "approve own");
+    assert.ifError((await setStatus(coordinator, [own], "approved")).error);
+    const code = (await statusOf(own)).checkin_code;
+    expectError(await insider.client.rpc("check_in", { code }), "own_application", "check in own");
+    expectError(await setStatus(insider.client, [own], "attended"), "own_application", "mark own");
+    assert.equal((await statusOf(own)).status, "approved");
+    assert.ifError((await admin.from("organization_members").update({ role: "volunteer" }).eq("organization_id", activeOrg).eq("user_id", insider.id)).error);
+  });
+
+  await check("check_in works once, answers already for the second scan, and checkin_preview changes nothing", async () => {
+    const code = (await statusOf(eventApps[0])).checkin_code;
+    const preview = await colleague.client.rpc("checkin_preview", { code });
+    assert.ifError(preview.error);
+    assert.equal(preview.data.outcome, "ready");
+    assert.equal(preview.data.volunteer_name, "Access p3-v1");
+    assert(!("checkin_code" in preview.data) && !("phone" in preview.data) && !("email" in preview.data));
+    assert.equal((await statusOf(eventApps[0])).status, "approved");
+    const first = await colleague.client.rpc("check_in", { code });
+    assert.ifError(first.error);
+    assert.equal(first.data.outcome, "checked_in");
+    assert.equal(first.data.project_id, eventProject);
+    const second = await coordinator.rpc("check_in", { code });
+    assert.ifError(second.error);
+    assert.equal(second.data.outcome, "already_checked_in");
+    assert.equal(new Date(second.data.checked_in_at).getTime(), new Date(first.data.checked_in_at).getTime());
+    const row = await statusOf(eventApps[0]);
+    assert.equal(row.status, "attended");
+    assert.equal(row.checked_in_by, colleague.id);
+  });
+
+  await check("an unknown code and a code of another organization give the same answer", async () => {
+    const code = (await statusOf(eventApps[1])).checkin_code;
+    const unknown = await coordinator.rpc("check_in", { code: "unknown-code-000000000000000" });
+    const foreignCode = await foreign.client.rpc("check_in", { code });
+    assert.equal(unknown.error?.message, "checkin_not_found");
+    assert.equal(foreignCode.error?.message, "checkin_not_found");
+    assert.equal(unknown.error?.code, foreignCode.error?.code);
+    assert.equal((await statusOf(eventApps[1])).status, "approved");
+  });
+
+  await check("check_in refuses a future event (too early) and a completed or cancelled project (closed)", async () => {
+    const future = await staffProject(coordinator, coordinatorId, "future", { startsInHours: 72 });
+    const futureApp = await applyAs(p3[1], future);
+    assert.ifError((await setStatus(coordinator, [futureApp], "approved")).error);
+    const futureCode = (await statusOf(futureApp)).checkin_code;
+    expectError(await coordinator.rpc("check_in", { code: futureCode }), "checkin_too_early", "future");
+    expectError(await setStatus(coordinator, [futureApp], "attended"), "checkin_too_early", "future manual mark");
+    assert.equal((await coordinator.rpc("checkin_preview", { code: futureCode })).data.outcome, "too_early");
+
+    const done = await staffProject(coordinator, coordinatorId, "done");
+    const doneApp = await applyAs(p3[1], done);
+    assert.ifError((await setStatus(coordinator, [doneApp], "approved")).error);
+    assert.ifError((await coordinator.from("projects").update({ status: "completed" }).eq("id", done)).error);
+    const doneCode = (await statusOf(doneApp)).checkin_code;
+    expectError(await coordinator.rpc("check_in", { code: doneCode }), "checkin_closed", "completed");
+    assert.equal((await statusOf(doneApp)).status, "approved", "completing a project no longer touches applications");
+    assert.ifError((await coordinator.from("projects").update({ status: "cancelled" }).eq("id", future)).error);
+    expectError(await coordinator.rpc("check_in", { code: futureCode }), "checkin_closed", "cancelled");
+  });
+
+  await check("attended creates pending hours; the undo removes them and is refused after confirmation", async () => {
+    // eventApps[0] was checked in above.
+    const { data: pending } = await admin.from("volunteer_hours").select("status, hours").eq("project_id", eventProject).eq("volunteer_id", p3[0].id).single();
+    assert.deepEqual({ status: pending.status, hours: Number(pending.hours) }, { status: "pending", hours: 2 });
+    assert.ifError((await setStatus(coordinator, [eventApps[0]], "approved")).error);
+    const { data: gone } = await admin.from("volunteer_hours").select("id").eq("project_id", eventProject).eq("volunteer_id", p3[0].id);
+    assert.equal(gone.length, 0);
+    assert.ifError((await setStatus(coordinator, [eventApps[0]], "attended")).error);
+    assert.ifError((await coordinator.rpc("set_hours", { application_ids: [eventApps[0]], decision: "confirm" })).error);
+    expectError(await setStatus(coordinator, [eventApps[0]], "approved"), null, "undo after confirmation");
+    // Even a completed row that is put back to attended by the service role cannot be undone.
+    assert.ifError((await admin.from("project_applications").update({ status: "attended" }).eq("id", eventApps[0])).error);
+    expectError(await setStatus(coordinator, [eventApps[0]], "approved"), "hours_already_confirmed", "undo with confirmed hours");
+    assert.ifError((await admin.from("project_applications").update({ status: "completed" }).eq("id", eventApps[0])).error);
+  });
+
+  await check("hours cannot be confirmed for pending or approved applications, above the limit, or twice", async () => {
+    expectError(await coordinator.rpc("set_hours", { application_ids: [eventApps[4]], decision: "confirm" }), "hours_not_allowed", "pending");
+    expectError(await coordinator.rpc("set_hours", { application_ids: [eventApps[3]], decision: "confirm" }), "hours_not_allowed", "approved");
+    assert.ifError((await setStatus(coordinator, [eventApps[1]], "attended")).error);
+    expectError(await coordinator.rpc("set_hours", { application_ids: [eventApps[1]], decision: "confirm", hours_values: [4.5] }), "hours_out_of_range", "above twice");
+    expectError(await coordinator.rpc("set_hours", { application_ids: [eventApps[1]], decision: "confirm", hours_values: [0] }), "hours_out_of_range", "zero");
+    expectError(await coordinator.rpc("set_hours", { application_ids: [eventApps[0]], decision: "confirm" }), "hours_already_confirmed", "twice");
+    expectError(await coordinator.rpc("set_hours", { application_ids: [eventApps[0]], decision: "reject" }), "hours_already_confirmed", "reject confirmed");
+    // Reject keeps the application attended.
+    assert.ifError((await coordinator.rpc("set_hours", { application_ids: [eventApps[1]], decision: "reject" })).error);
+    assert.equal((await statusOf(eventApps[1])).status, "attended");
+    const { data: rejected } = await admin.from("volunteer_hours").select("status, confirmed_by").eq("project_id", eventProject).eq("volunteer_id", p3[1].id).single();
+    assert.deepEqual(rejected, { status: "rejected", confirmed_by: coordinatorId });
+    // A project that offers no hours.
+    const noHours = await staffProject(coordinator, coordinatorId, "no-hours", { hours: 0 });
+    const noHoursApp = await applyAs(p3[2], noHours);
+    assert.ifError((await setStatus(coordinator, [noHoursApp], "approved")).error);
+    assert.ifError((await setStatus(coordinator, [noHoursApp], "attended")).error);
+    assert.equal((await admin.from("volunteer_hours").select("id").eq("project_id", noHours)).data.length, 0, "no pending hours without an offer");
+    expectError(await coordinator.rpc("set_hours", { application_ids: [noHoursApp], decision: "confirm" }), "hours_not_offered", "no offer");
+  });
+
+  await check("confirming hours completes the application and issues the certificate", async () => {
+    assert.ifError((await coordinator.rpc("set_hours", { application_ids: [eventApps[1]], decision: "confirm", hours_values: [3.5] })).error);
+    assert.equal((await statusOf(eventApps[1])).status, "completed");
+    const { data: hours } = await p3[1].client.from("volunteer_hours").select("status, hours, confirmed_by").eq("project_id", eventProject).single();
+    assert.deepEqual({ ...hours, hours: Number(hours.hours) }, { status: "confirmed", hours: 3.5, confirmed_by: coordinatorId });
+    const { data: certificates } = await p3[1].client.from("certificates").select("id").eq("project_id", eventProject);
+    assert.equal(certificates.length, 1);
+  });
+
+  await check("a project with applications cannot be deleted; one without can", async () => {
+    const { data } = await coordinator.from("projects").delete().eq("id", eventProject).select("id");
+    assert.equal(data.length, 0);
+    assert((await admin.from("projects").select("id").eq("id", eventProject).single()).data);
+    const empty = await staffProject(coordinator, coordinatorId, "empty", { publish: false });
+    const { data: removed } = await colleague.client.from("projects").delete().eq("id", empty).select("id");
+    assert.equal(removed.length, 1);
+  });
+
+  await check("organization_id and coordinator_id cannot change after insert (not even with the service role)", async () => {
+    expectError(await coordinator.from("projects").update({ organization_id: otherOrg }).eq("id", draftProject), "project_owner_locked", "organization_id");
+    expectError(await colleague.client.from("projects").update({ coordinator_id: colleague.id }).eq("id", draftProject), "project_owner_locked", "coordinator_id");
+    expectError(await admin.from("projects").update({ organization_id: otherOrg }).eq("id", draftProject), "project_owner_locked", "service role");
+    const { data } = await admin.from("projects").select("organization_id, coordinator_id").eq("id", draftProject).single();
+    assert.deepEqual(data, { organization_id: activeOrg, coordinator_id: coordinatorId });
+  });
+
+  await check("a second staff membership for one person is refused", async () => {
+    const { error } = await admin.from("organization_members").insert({ organization_id: otherOrg, user_id: coordinatorId, role: "head" });
+    assert(error, "second staff membership must fail");
+    assert.equal(error.code, "23505");
+    assert.ifError((await admin.from("organization_members").insert({ organization_id: otherOrg, user_id: coordinatorId, role: "volunteer" })).error);
+    assert.ifError((await admin.from("organization_members").delete().eq("organization_id", otherOrg).eq("user_id", coordinatorId)).error);
+  });
+
+  await check("staff of a hidden organization are not staff", async () => {
+    const hiddenStaff = await staffUser("hidden-staff", hiddenOrg, "coordinator");
+    const { data } = await hiddenStaff.client.rpc("is_org_staff", { target_org: hiddenOrg });
+    assert.equal(data, false);
+    expectError(await hiddenStaff.client.rpc("organization_volunteers", { target_org: hiddenOrg }), "not_staff", "hidden");
+  });
+
+  await check("organization_volunteers lists volunteer members with totals inside the organization only, without contact data", async () => {
+    const { data, error } = await colleague.client.rpc("organization_volunteers", { target_org: activeOrg, page_size: 200 });
+    assert.ifError(error);
+    const ids = data.map((row) => row.id);
+    assert(ids.includes(p3[0].id) && ids.includes(member.id));
+    assert(!ids.includes(coordinatorId) && !ids.includes(colleague.id), "staff are not listed as volunteers");
+    assert(!ids.includes(foreign.id));
+    const first = data.find((row) => row.id === p3[0].id);
+    assert.equal(Number(first.events_attended), 1);
+    assert.equal(Number(first.confirmed_hours), 2);
+    for (const key of ["phone", "email"]) assert(!(key in first), `${key} must not be returned`);
+    assert.equal(Number(data[0].total_count), data.length);
+    const { data: found } = await colleague.client.rpc("organization_volunteers", { target_org: activeOrg, search: "p3-v2" });
+    assert.deepEqual(found.map((row) => row.id), [p3[1].id]);
+    const { data: wildcard } = await colleague.client.rpc("organization_volunteers", { target_org: activeOrg, search: "%" });
+    assert.equal(wildcard.length, 0, "search treats % literally");
+  });
+
+  await check("30-person event: 32 apply, 32 refused, 30 approved, 30 checked in, 30 confirmed in one call, 30 certificates", async () => {
+    const crowd = [];
+    for (let index = 0; index < 32; index += 1) crowd.push(await extraVolunteer(`crowd-${index}`));
+    const event = await staffProject(coordinator, coordinatorId, "thirty", { capacity: 30, hours: 4 });
+    const applications = [];
+    for (const person of crowd) applications.push(await applyAs(person, event));
+    expectError(await setStatus(coordinator, applications, "approved"), "project_full", "32 of 30");
+    const { data: stillPending } = await admin.from("project_applications").select("id").eq("project_id", event).eq("status", "pending");
+    assert.equal(stillPending.length, 32);
+
+    let started = performance.now();
+    const approved = await setStatus(coordinator, applications.slice(0, 30), "approved");
+    const approvalMs = performance.now() - started;
+    assert.ifError(approved.error);
+    assert.equal(approved.data, 30);
+
+    const { data: codes } = await coordinator.from("project_applications").select("id, checkin_code").eq("project_id", event).eq("status", "approved");
+    assert.equal(codes.length, 30);
+    started = performance.now();
+    for (const row of codes) {
+      const { data, error } = await colleague.client.rpc("check_in", { code: row.checkin_code });
+      assert.ifError(error);
+      assert.equal(data.outcome, "checked_in");
+    }
+    const checkinMs = performance.now() - started;
+
+    started = performance.now();
+    const confirmed = await coordinator.rpc("set_hours", { application_ids: codes.map((row) => row.id), decision: "confirm" });
+    const confirmMs = performance.now() - started;
+    assert.ifError(confirmed.error);
+
+    const { data: certificates } = await admin.from("certificates").select("id").eq("project_id", event);
+    assert.equal(certificates.length, 30);
+    const { data: completed } = await admin.from("project_applications").select("id").eq("project_id", event).eq("status", "completed");
+    assert.equal(completed.length, 30);
+    console.log(`  30-person event timings: approve 30 in one call ${approvalMs.toFixed(0)} ms; 30 check-ins ${checkinMs.toFixed(0)} ms (${(checkinMs / 30).toFixed(0)} ms each); confirm 30 in one call ${confirmMs.toFixed(0)} ms`);
   });
 
   for (const name of results) console.log(`  ok  ${name}`);

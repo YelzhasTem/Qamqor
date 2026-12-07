@@ -38,20 +38,23 @@ The first `db:start` downloads several container images and can take a few minut
 | `npm run demo:reset` | `db:reset`, then create the demo organizations, accounts, projects, applications and hours (`scripts/seed-demo.mjs`). Same result every time. |
 | `npm run types:gen` | Regenerate `src/types/database.ts` from the local database. Run it after adding a migration. |
 | `npm run test:supabase` | End-to-end smoke test of the existing RLS workflow on temporary users. |
-| `npm run test:access` | Access checks for organizations, membership, applications, check-in codes, `apply_to_project`, `leave_organization` and the volunteer feed (see below). |
+| `npm run test:access` | Access checks for organizations, membership, applications, check-in codes, `apply_to_project`, `leave_organization`, the volunteer feed and the staff functions of Part 3 (status changes, check-in, hours, the 30-person event with timings). |
 | `npm run test:time` | Proves that dates are stored in UTC and shown in Almaty time (UTC+5) whatever the machine time zone: runs under UTC, New York and Kiritimati. Needs the demo data. |
 | `npm run test:contrast` | Prints the contrast ratio of every text and background token pair the app uses together. |
+| `npm run test:e2e` | Browser checks of the volunteer and staff flows (see below). Needs `npm run dev` and fresh demo data. |
 
-### Browser checks (optional)
+### Browser checks
 
-`scripts/e2e/e2e.cjs` drives the volunteer flows of Part 2 in Chromium (feed, apply, approve, QR decode, check-in, cancel, organization picker, leave, hours and certificate, coordinator and admin screens, Almaty time in three languages). `scripts/e2e/shots.cjs` writes the screenshots in `docs/screenshots/part-2`. Playwright is not a project dependency, so they need a Playwright installed elsewhere:
+`npm run test:e2e` (`scripts/e2e/e2e.cjs`) drives the volunteer flows of Part 2 and the staff flows of Part 3 in Chromium: feed, apply, approve in «Заявки», QR decode, check-in with the scanner (a fake camera that films the volunteer's QR), the `/checkin/<code>` link, manual marks, hours, a project created in the form reaching a member's feed, the organization picker, leave, certificate, admin screens and Almaty time in three languages. `scripts/e2e/shots.cjs` and `scripts/e2e/shots-part3.cjs` write the screenshots in `docs/screenshots/part-2` and `docs/screenshots/part-3` (`ONLY=ru-390,en-390` limits the variants of the second).
+
+Playwright is not a project dependency. The scripts use a local install if there is one, otherwise the global one (`npm install -g playwright && npx playwright install chromium`):
 
 ```bash
 npm run demo:reset && npm run dev   # in another terminal
-NODE_PATH=$(npm root -g) node scripts/e2e/e2e.cjs
+npm run test:e2e
 ```
 
-Both change demo data; run `npm run demo:reset` again afterwards.
+They change demo data; run `npm run demo:reset` again afterwards. They sign in with the demo password from docs/DEMO.md (or `DEMO_PASSWORD`).
 
 The seed and test scripts read the local URL and keys from `npx supabase status` automatically, and refuse to run when the Supabase URL is anything other than `127.0.0.1` or `localhost`.
 
@@ -69,7 +72,13 @@ prints the local **API URL** (`http://127.0.0.1:54321`), the **anon key** (also 
 
 ## Volunteer app
 
-Volunteers get their own shell: a tab bar on phones and a side rail on wide screens, with **Лента** (`/dashboard`), **Заявки** (`/applications`), **Мой QR** (`/qr`), **Часы** (`/hours`) and **Профиль** (`/profile`). The project page `/projects/[id]` and `/qr` are full-screen. Old links still work: `/my-projects` redirects to `/applications`, and `/cabinet` sends volunteers to `/hours`. Coordinators and admins keep their existing layout.
+Volunteers get their own shell: a tab bar on phones and a side rail on wide screens, with **Лента** (`/dashboard`), **Заявки** (`/applications`), **Мой QR** (`/qr`), **Часы** (`/hours`) and **Профиль** (`/profile`). The project page `/projects/[id]` and `/qr` are full-screen. Old links still work: `/my-projects` redirects to `/applications`, and `/cabinet` sends volunteers to `/hours`.
+
+## Staff app (coordinators and heads)
+
+Staff are people with the role `coordinator` or `head` in `organization_members`; all staff of an organization manage all of its projects. On phones they get a tab bar (**Сегодня** `/cabinet`, **Заявки**, the QR scanner, **Волонтёры**, **Ещё**); from 1024px a web cabinet with a sidebar that also lists **Проекты** and **Организация**. A coordinator account without an organization sees a calm "not added yet" page. Admins keep their own screens.
+
+**The scanner needs a camera and https.** Browsers only open the camera on `https://` pages or on `localhost`. On the laptop that runs `npm run dev`, `http://localhost:3000/coordinator/scan` works. A real phone opening `http://<your-laptop-ip>:3000` gets «Камера недоступна по http»; use an https tunnel or `next dev --experimental-https` (and accept the certificate on the phone), or mark people by hand on the project page. The QR links point to `NEXT_PUBLIC_APP_URL`, so set it to the address the phones use.
 
 All dates are stored in UTC and shown in Almaty time (`Asia/Almaty`, UTC+5) on every screen, in every language, whatever the device time zone. The coordinator form reads and writes Almaty time.
 

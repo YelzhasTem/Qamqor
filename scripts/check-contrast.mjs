@@ -19,10 +19,6 @@ function luminance(hex) {
     .map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
-function blend(foreground, background, alpha) {
-  const channel = (hex, index) => Number.parseInt(hex.slice(index, index + 2), 16);
-  return `#${[1, 3, 5].map((index) => Math.round(channel(foreground, index) * alpha + channel(background, index) * (1 - alpha)).toString(16).padStart(2, "0")).join("")}`;
-}
 function ratio(a, b) {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
@@ -46,13 +42,11 @@ const pairs = [
   ["negative-foreground", "negative", "rejected badges, destructive buttons, error messages"],
   ["negative-foreground", "surface", "form field errors"],
   ["informative-foreground", "informative", "attended and published badges"],
+  ["ink-muted", "inset", "every disabled button: solid inset background with ink-muted text, no opacity"],
 ];
 
 const rows = pairs.map(([text, background, usage]) => ({ text, background, usage, ratio: ratio(tokens[text], tokens[background]) }));
 // Disabled buttons are drawn at 50% opacity over a white surface.
-const disabledBg = blend(tokens.ink, tokens.surface, 0.5);
-const disabledText = blend(tokens.white, tokens.surface, 0.5);
-rows.push({ text: "white @50%", background: "ink @50% on surface", usage: "any disabled ink button while it waits (WCAG 1.4.3 exempts disabled controls; proposed fix: solid inset + ink-muted)", ratio: ratio(disabledText, disabledBg) });
 
 for (const row of rows) {
   const flag = row.ratio >= 4.5 ? "ok  " : "LOW ";

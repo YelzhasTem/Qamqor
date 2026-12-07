@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Search, ShieldCheck, UserCog, UsersRound, X } from "lucide-react";
+import { Info, Search, ShieldCheck, UserCog, UsersRound, X } from "lucide-react";
 import { UserRoleManager } from "@/components/admin/user-role-manager";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { RoleBadges } from "@/components/shared/role-badges";
@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/datetime";
-import { getLocale } from "@/lib/i18n/server";
+import { getLocale, getServerDictionary } from "@/lib/i18n/server";
 import { initials } from "@/lib/utils";
 import { isCoordinatorRole } from "@/types/roles";
 
@@ -20,6 +20,7 @@ export const metadata: Metadata = { title: "Управление пользов�
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const locale = await getLocale();
+  const { t } = await getServerDictionary();
   await requireRole("admin");
   const { q } = await searchParams;
   const query = q?.trim().slice(0, 100) ?? "";
@@ -39,6 +40,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
       <p className="text-sm font-bold text-primary">Администрирование</p>
       <h1 className="mt-1 text-3xl font-black tracking-tight">Пользователи и роли</h1>
       <p className="mt-2 text-sm text-muted-foreground">Назначайте координаторов и удаляйте аккаунты волонтёров. Роль администратора через этот раздел не выдаётся.</p>
+      <p className="mt-3 flex items-start gap-2 rounded-row bg-inset p-3 text-sm leading-5 text-ink"><Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{t.coordinator.admin.roleNotice}</p>
     </div>
     <div className="mt-7 grid gap-4 sm:grid-cols-3">
       <StatCard label="Всего пользователей" value={users?.length ?? 0} icon={UsersRound} />

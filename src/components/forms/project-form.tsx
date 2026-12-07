@@ -1,53 +1,33 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import {
-  BusFront,
-  Clock3,
-  FileBadge2,
-  HandHeart,
-  ImagePlus,
-  Loader2,
-  MessageCircle,
-  Save,
-  Shirt,
-  Utensils,
-} from "lucide-react";
+import { Building2, BusFront, Clock3, FileBadge2, HandHeart, ImagePlus, Loader2, MessageCircle, Save, Shirt, Utensils } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { useLanguage } from "@/components/i18n/language-provider";
+import { FormField, fieldA11y } from "@/components/forms/form-field";
 import { FormMessage } from "@/components/shared/form-message";
 import { ProjectCover } from "@/components/projects/project-cover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createProjectAction, saveProjectAction } from "@/lib/actions/projects";
-import {
-  isProjectBenefit,
-  projectBenefitLabels,
-  type ProjectBenefit,
-} from "@/lib/project-benefits";
 import { isoToAlmatyInput } from "@/lib/datetime";
+import { errorText } from "@/lib/errors";
+import { fill, translateValue } from "@/lib/i18n/format";
+import { isProjectBenefit, type ProjectBenefit } from "@/lib/project-benefits";
 import { cn } from "@/lib/utils";
-import { projectCities, projectSchema } from "@/lib/validations";
+import { buildProjectSchema, projectCities } from "@/lib/validations";
 import type { Project } from "@/types/app";
 
-type Values = z.input<typeof projectSchema>;
+type Values = z.input<ReturnType<typeof buildProjectSchema>>;
 
-const categories = [
-  "Экология",
-  "Образование",
-  "Социальная помощь",
-  "Животные",
-  "Здоровье",
-  "Культура",
-  "Спорт",
-  "Чрезвычайные ситуации",
-  "Другое",
-];
+// Stored values stay Russian (they are data); labels come from t.common.categories.
+const categories = ["Экология", "Образование", "Социальная помощь", "Животные", "Здоровье", "Культура", "Спорт", "Чрезвычайные ситуации", "Другое"];
 
 const benefitOptions = [
   { value: "thank_you_letter", icon: HandHeart },
@@ -58,7 +38,6 @@ const benefitOptions = [
   { value: "recommendation_letter", icon: FileBadge2 },
 ] satisfies { value: ProjectBenefit; icon: typeof Clock3 }[];
 
-
 function toProjectCity(value?: string | null) {
   const normalized = value?.trim().toLocaleLowerCase("ru-RU");
   if (normalized === "almaty" || normalized === "алматы") return "Алматы" as const;
@@ -67,19 +46,28 @@ function toProjectCity(value?: string | null) {
   return undefined;
 }
 
-export function ProjectForm({ project, whatsappGroupUrl = "" }: { project?: Project; whatsappGroupUrl?: string }) {
+const selectClass = "h-12 w-full rounded-control border border-control bg-surface px-3.5 text-base text-ink outline-none focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand aria-[invalid=true]:border-negative-foreground md:text-[15px]";
+
+/**
+ * Create and edit form of a project. The organization is shown read-only: the
+ * server always takes it from the staff member's membership.
+ */
+export function ProjectForm({ organizationName, project, whatsappGroupUrl = "" }: { organizationName: string; project?: Project; whatsappGroupUrl?: string }) {
   const router = useRouter();
+  const { t } = useLanguage();
+  const copy = t.coordinator.form;
+  const schema = useMemo(() => buildProjectSchema(copy.validation), [copy.validation]);
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(project?.cover_url ?? null);
   const [message, setMessage] = useState<string>();
-  const existingBenefits = project?.benefits.filter(isProjectBenefit) ?? ["volunteer_hours"];
+  const isDraft = !project || project.status === "draft";
   const {
     register,
     handleSubmit,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
-    resolver: zodResolver(projectSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       title: project?.title ?? "",
       description: project?.description ?? "",
@@ -91,10 +79,12 @@ export function ProjectForm({ project, whatsappGroupUrl = "" }: { project?: Proj
       end_date: isoToAlmatyInput(project?.end_date),
       volunteer_hours: project?.volunteer_hours ?? 4,
       required_volunteers: project?.required_volunteers ?? 10,
-      benefits: existingBenefits,
+      benefits: project?.benefits.filter(isProjectBenefit) ?? ["volunteer_hours"],
       whatsapp_group_url: whatsappGroupUrl,
       requirements: project?.requirements ?? "",
-      status: project?.status === "published" ? "published" : "draft",
+      // Only a draft can be published from the form; other status changes are
+      // on the project page, so a published project sends "draft" (no change).
+      status: "draft",
     },
   });
 
@@ -105,166 +95,168 @@ export function ProjectForm({ project, whatsappGroupUrl = "" }: { project?: Proj
   const onSubmit = async (values: Values) => {
     setMessage(undefined);
     const data = new FormData();
-    const normalizedValues = {
-      ...values,
-      volunteer_hours: values.benefits.includes("volunteer_hours") ? values.volunteer_hours : 0,
-    };
-
-    Object.entries(normalizedValues).forEach(([key, value]) => {
+    const normalized = { ...values, volunteer_hours: values.benefits.includes("volunteer_hours") ? values.volunteer_hours : 0 };
+    Object.entries(normalized).forEach(([key, value]) => {
       if (key === "benefits") data.set(key, JSON.stringify(value));
       else data.set(key, String(value ?? ""));
     });
-    data.set("existing_cover_url", project?.cover_url ?? "");
     const file = fileRef.current?.files?.[0];
     if (file) data.set("cover", file);
 
-    const result = project
-      ? await saveProjectAction(project.id, data)
-      : await createProjectAction(data);
-
-    if (!result.success) return setMessage(result.error);
-    toast.success(project ? "Проект обновлён" : "Проект создан");
-    router.push("/coordinator/projects");
+    const result = project ? await saveProjectAction(project.id, data) : await createProjectAction(data);
+    if (!result.success) return setMessage(errorText(result.error, t));
+    toast.success(project ? copy.saved : copy.created);
+    router.push(`/coordinator/projects/${result.data?.id ?? project?.id ?? ""}`);
     router.refresh();
   };
 
-  const selectClass = "h-11 w-full rounded-xl border border-input bg-surface px-3.5 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/15";
-
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="grid gap-6">
-      <CardSection title="Основная информация">
-        <Field label="Название" error={errors.title?.message}>
-          <Input {...register("title")} placeholder="Например, Зелёный двор" />
-        </Field>
-        <Field label="Описание" error={errors.description?.message}>
-          <Textarea {...register("description")} className="min-h-40" placeholder="Цель проекта, программа и ожидаемый результат" />
-        </Field>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Категория" error={errors.category?.message}>
-            <select {...register("category")} className={selectClass}>
-              <option value="">Выберите категорию</option>
-              {categories.map((item) => <option key={item}>{item}</option>)}
-            </select>
-          </Field>
-          <Field label="Город" error={errors.city?.message}>
-            <select {...register("city")} className={selectClass}>
-              <option value="">Выберите город</option>
-              {projectCities.map((city) => <option key={city} value={city}>{city}</option>)}
-            </select>
-          </Field>
-        </div>
-      </CardSection>
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-5">
+      <p className="flex min-h-12 items-center gap-3 rounded-row bg-inset px-4 py-2.5 text-[15px] font-semibold">
+        <Building2 aria-hidden="true" className="size-5 shrink-0 text-ink-secondary" />
+        <span className="min-w-0">{fill(copy.organization, { name: organizationName })}</span>
+      </p>
 
-      <CardSection title="Обложка проекта">
+      <Section title={copy.sections.main}>
+        <FormField id="project-title" label={copy.title} error={errors.title?.message}>
+          <Input id="project-title" {...register("title")} placeholder={copy.titlePlaceholder} {...fieldA11y("project-title", errors.title?.message)} />
+        </FormField>
+        <FormField id="project-description" label={copy.description} error={errors.description?.message}>
+          <Textarea id="project-description" {...register("description")} className="min-h-40" placeholder={copy.descriptionPlaceholder} {...fieldA11y("project-description", errors.description?.message)} />
+        </FormField>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <FormField id="project-category" label={copy.category} error={errors.category?.message}>
+            <select id="project-category" {...register("category")} className={selectClass} {...fieldA11y("project-category", errors.category?.message)}>
+              <option value="">{copy.categoryPlaceholder}</option>
+              {categories.map((item) => <option key={item} value={item}>{translateValue(item, t.common.categories)}</option>)}
+            </select>
+          </FormField>
+          <FormField id="project-city" label={copy.city} error={errors.city?.message}>
+            <select id="project-city" {...register("city")} className={selectClass} {...fieldA11y("project-city", errors.city?.message)}>
+              <option value="">{copy.cityPlaceholder}</option>
+              {projectCities.map((city) => <option key={city} value={city}>{translateValue(city, t.common.cities)}</option>)}
+            </select>
+          </FormField>
+        </div>
+      </Section>
+
+      <Section title={copy.sections.cover}>
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className="group relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden rounded-2xl border bg-primary/5 text-primary transition hover:border-primary"
+          className="group relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden rounded-card border border-hairline bg-inset"
         >
-          <ProjectCover src={preview} title="Предпросмотр обложки проекта" className="absolute inset-0" />
-          <span className="absolute inset-x-4 bottom-4 flex items-center justify-center gap-2 rounded-xl bg-surface/90 px-4 py-3 text-sm font-bold shadow-lg backdrop-blur transition group-hover:bg-surface">
-            <ImagePlus className="size-5" />{preview ? "Заменить фотографию" : "Добавить свою фотографию"}
+          <ProjectCover src={preview} title={copy.coverPreview} className="absolute inset-0" />
+          <span className="absolute inset-x-4 bottom-4 flex min-h-11 items-center justify-center gap-2 rounded-button bg-surface px-4 text-[15px] font-semibold text-ink shadow-lg group-hover:bg-page">
+            <ImagePlus aria-hidden="true" className="size-5" />{preview ? copy.replaceCover : copy.addCover}
           </span>
         </button>
         <input
           ref={fileRef}
           type="file"
           accept="image/jpeg,image/png,image/webp"
-          className="hidden"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) setPreview(URL.createObjectURL(file));
           }}
         />
-        <p className="text-xs leading-5 text-muted-foreground">
-          Предпросмотр соответствует формату карточки «Актуальных проектов», а фотография показывается целиком. Рекомендуем пропорцию 16:9. JPG, PNG или WebP · до 5 МБ.
-        </p>
-      </CardSection>
+        <p className="text-sm leading-5 text-ink-secondary">{copy.coverHint}</p>
+      </Section>
 
-      <CardSection title="Место и время">
+      <Section title={copy.sections.place}>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Формат" error={errors.format?.message}>
-            <select {...register("format")} className={selectClass}>
-              <option value="offline">Офлайн</option>
-              <option value="online">Онлайн</option>
+          <FormField id="project-format" label={copy.format}>
+            <select id="project-format" {...register("format")} className={selectClass}>
+              <option value="offline">{copy.formatOffline}</option>
+              <option value="online">{copy.formatOnline}</option>
             </select>
-          </Field>
-          <Field label="Место проведения" error={errors.address?.message}>
-            <Input {...register("address")} disabled={format === "online"} placeholder={format === "online" ? "Не требуется" : "Улица, дом, место встречи"} />
-          </Field>
-          <Field label="Дата и время начала (время Алматы)" error={errors.start_date?.message}>
-            <Input type="datetime-local" {...register("start_date")} />
-          </Field>
-          <Field label="Дата и время окончания (время Алматы)" error={errors.end_date?.message}>
-            <Input type="datetime-local" {...register("end_date")} />
-          </Field>
+          </FormField>
+          <FormField id="project-address" label={copy.address} error={errors.address?.message}>
+            <Input id="project-address" {...register("address")} disabled={format === "online"} placeholder={format === "online" ? copy.addressNotNeeded : copy.addressPlaceholder} {...fieldA11y("project-address", errors.address?.message)} />
+          </FormField>
+          <FormField id="project-start" label={copy.start} error={errors.start_date?.message}>
+            <Input id="project-start" type="datetime-local" step={900} {...register("start_date")} {...fieldA11y("project-start", errors.start_date?.message)} />
+          </FormField>
+          <FormField id="project-end" label={copy.end} error={errors.end_date?.message}>
+            <Input id="project-end" type="datetime-local" step={900} {...register("end_date")} {...fieldA11y("project-end", errors.end_date?.message)} />
+          </FormField>
         </div>
-      </CardSection>
+      </Section>
 
-      <CardSection title="Что предоставляет проект">
-        <p className="text-sm leading-6 text-muted-foreground">Выберите один или несколько вариантов. Пользователь увидит их в карточке и на странице проекта.</p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {benefitOptions.map(({ value, icon: Icon }) => {
-            const selected = selectedBenefits.includes(value);
-            return (
-              <label key={value} className={cn("flex cursor-pointer items-center gap-3 rounded-2xl border p-4 transition", selected ? "border-primary bg-primary/5 text-foreground" : "bg-surface text-muted-foreground hover:border-primary/30")}>
-                <input type="checkbox" value={value} {...register("benefits")} className="size-4 accent-primary" />
-                <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}><Icon className="size-4.5" /></span>
-                <span className="text-sm font-bold leading-5">{projectBenefitLabels[value]}</span>
-              </label>
-            );
-          })}
-        </div>
-        {errors.benefits?.message ? <p className="text-xs text-danger-foreground">{errors.benefits.message}</p> : null}
+      <Section title={copy.sections.benefits}>
+        <fieldset className="grid gap-3" aria-describedby={errors.benefits?.message ? "project-benefits-error" : "project-benefits-hint"}>
+          <legend className="sr-only">{copy.sections.benefits}</legend>
+          <p id="project-benefits-hint" className="text-sm leading-5 text-ink-secondary">{copy.benefitsHint}</p>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {benefitOptions.map(({ value, icon: Icon }) => {
+              const selected = selectedBenefits.includes(value);
+              return (
+                <label key={value} className={cn("flex min-h-14 cursor-pointer items-center gap-3 rounded-row border p-3.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand", selected ? "border-ink bg-surface" : "border-hairline bg-surface hover:bg-page")}>
+                  <input type="checkbox" value={value} {...register("benefits")} className="size-5 shrink-0 accent-ink" />
+                  <Icon aria-hidden="true" className="size-5 shrink-0 text-ink-secondary" />
+                  <span className="text-[15px] leading-5 font-semibold">{t.common.benefits[value]}</span>
+                </label>
+              );
+            })}
+          </div>
+          {errors.benefits?.message ? <p id="project-benefits-error" className="text-sm leading-5 text-negative-foreground">{errors.benefits.message}</p> : null}
+        </fieldset>
         {hasVolunteerHours ? (
-          <Field label="Количество волонтёрских часов" error={errors.volunteer_hours?.message}>
-            <Input type="number" min={0.5} step="0.5" {...register("volunteer_hours")} />
-          </Field>
+          <FormField id="project-hours" label={copy.volunteerHours} error={errors.volunteer_hours?.message}>
+            <Input id="project-hours" type="number" inputMode="decimal" min={0.5} step="0.5" className="sm:max-w-40" {...register("volunteer_hours")} {...fieldA11y("project-hours", errors.volunteer_hours?.message)} />
+          </FormField>
         ) : null}
-      </CardSection>
+      </Section>
 
-      <CardSection title="Группа участников">
-        <div className="flex items-start gap-3 rounded-2xl bg-success/10 p-4 text-sm leading-6 text-success-foreground">
-          <MessageCircle className="mt-0.5 size-5 shrink-0" />
-          <p>После подачи заявки волонтёр увидит эту ссылку и сможет вступить в группу проекта.</p>
-        </div>
-        <Field label="Ссылка на группу WhatsApp" error={errors.whatsapp_group_url?.message}>
-          <Input type="url" {...register("whatsapp_group_url")} placeholder="https://chat.whatsapp.com/..." autoComplete="off" />
-        </Field>
-        <p className="text-xs leading-5 text-muted-foreground">Ссылка обязательна и не показывается незарегистрированным посетителям.</p>
-      </CardSection>
+      <Section title={copy.sections.group}>
+        <p className="flex items-start gap-3 rounded-row bg-inset p-3.5 text-[15px] leading-6">
+          <MessageCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />{copy.groupNote}
+        </p>
+        <FormField id="project-whatsapp" label={copy.whatsapp} error={errors.whatsapp_group_url?.message}>
+          <Input id="project-whatsapp" type="url" {...register("whatsapp_group_url")} placeholder="https://chat.whatsapp.com/..." autoComplete="off" {...fieldA11y("project-whatsapp", errors.whatsapp_group_url?.message)} />
+        </FormField>
+        <p className="-mt-2 text-sm leading-5 text-ink-secondary">{copy.whatsappHint}</p>
+      </Section>
 
-      <CardSection title="Участие и публикация">
-        <Field label="Количество мест" error={errors.required_volunteers?.message}>
-          <Input type="number" min={1} {...register("required_volunteers")} />
-        </Field>
-        <Field label="Требования" error={errors.requirements?.message}>
-          <Textarea {...register("requirements")} placeholder="Возраст, навыки, необходимая одежда или инвентарь" />
-        </Field>
-        <Field label="Публикация" error={errors.status?.message}>
-          <select {...register("status")} className={selectClass}>
-            <option value="draft">Сохранить как черновик</option>
-            <option value="published">Опубликовать сразу</option>
-          </select>
-        </Field>
-      </CardSection>
+      <Section title={copy.sections.publication}>
+        <FormField id="project-capacity" label={copy.capacity} error={errors.required_volunteers?.message}>
+          <Input id="project-capacity" type="number" inputMode="numeric" min={1} className="sm:max-w-40" {...register("required_volunteers")} {...fieldA11y("project-capacity", errors.required_volunteers?.message)} />
+        </FormField>
+        <FormField id="project-requirements" label={copy.requirements} error={errors.requirements?.message}>
+          <Textarea id="project-requirements" {...register("requirements")} placeholder={copy.requirementsPlaceholder} {...fieldA11y("project-requirements", errors.requirements?.message)} />
+        </FormField>
+        {isDraft ? (
+          <FormField id="project-status" label={copy.publication}>
+            <select id="project-status" {...register("status")} className={selectClass}>
+              <option value="draft">{copy.saveDraft}</option>
+              <option value="published">{copy.publishNow}</option>
+            </select>
+          </FormField>
+        ) : null}
+      </Section>
 
       <FormMessage message={message} />
-      <div className="flex justify-end gap-3">
-        <Button type="button" variant="outline" onClick={() => router.back()}>Отмена</Button>
-        <Button type="submit" disabled={isSubmitting}>
+      <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+        <Button asChild type="button" variant="secondary" size="lg">
+          <Link href={project ? `/coordinator/projects/${project.id}` : "/coordinator/projects"}>{copy.cancel}</Link>
+        </Button>
+        <Button type="submit" size="lg" disabled={isSubmitting}>
           {isSubmitting ? <Loader2 className="animate-spin" /> : <Save />}
-          {project ? "Сохранить" : "Создать проект"}
+          {project ? copy.save : copy.create}
         </Button>
       </div>
     </form>
   );
 }
 
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
-  return <div className="grid gap-2"><Label>{label}</Label>{children}{error ? <p className="text-xs text-danger-foreground">{error}</p> : null}</div>;
-}
-
-function CardSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className="grid gap-5 rounded-2xl border bg-surface p-5 sm:p-6"><h2 className="text-lg font-black">{title}</h2>{children}</section>;
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-5 rounded-card border border-hairline bg-surface p-4 sm:p-6">
+      <h2 className="text-lg font-extrabold">{title}</h2>
+      {children}
+    </section>
+  );
 }

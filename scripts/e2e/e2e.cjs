@@ -1,6 +1,8 @@
-// Part 2 volunteer flows against the local dev server (npm run dev) after npm run demo:reset.
-// Playwright is not a project dependency: run with a globally available playwright, e.g. NODE_PATH=$(npm root -g) node scripts/e2e/e2e.cjs
-const { chromium, BASE, login, newContext, collectErrors } = require('./lib.cjs');
+// Volunteer flows (Part 2) and staff flows (Part 3) against the local dev
+// server (npm run dev) after npm run demo:reset. Run with npm run test:e2e.
+// Playwright is not a project dependency: lib.cjs falls back to the global install.
+const { chromium, BASE, login, newContext, collectErrors, noHorizontalScroll } = require('./lib.cjs');
+const { writeQrVideo } = require('./fake-camera.cjs');
 const { db, userId } = require('./db.cjs');
 
 const results = [];
@@ -25,12 +27,22 @@ async function decodeQr(page) {
   }, png.toString('base64'));
   return { decoded, attr: await svg.getAttribute('data-checkin-url') };
 }
-async function coordinatorSet(browser, projectId, volunteerName, label) {
+// Staff approve in «Заявки»: tick the people, then the bulk «Одобрить».
+async function staffApprove(browser, projectId, names, opts = { width: 1280, height: 900 }) {
+  const { ctx, page } = await session(browser, 'coordinator.help@demo.qamqor.test', opts);
+  await page.goto(`${BASE}/coordinator/applications?project=${projectId}`, { waitUntil: 'networkidle' });
+  for (const name of names) await page.getByLabel(`Выбрать: ${name}`, { exact: true }).filter({ visible: true }).check();
+  await page.getByRole('region', { name: 'Действия с выбранными заявками' }).getByRole('button', { name: 'Одобрить' }).click();
+  await page.getByText(`Одобрено: ${names.length}`).first().waitFor({ timeout: 15000 });
+  await page.waitForLoadState('networkidle');
+  await ctx.close();
+}
+// Staff mark one participant by hand on the project page.
+async function staffMark(browser, projectId, name) {
   const { ctx, page } = await session(browser, 'coordinator.help@demo.qamqor.test', { width: 1280, height: 900 });
-  await page.goto(`${BASE}/coordinator/projects/${projectId}/applications`, { waitUntil: 'networkidle' });
-  const row = page.locator('div.rounded-2xl', { hasText: volunteerName }).first();
-  await row.getByRole('button', { name: label }).click();
-  await page.waitForTimeout(1500); await page.waitForLoadState('networkidle');
+  await page.goto(`${BASE}/coordinator/projects/${projectId}`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: `Отметить: ${name}` }).click();
+  await page.getByText(`Отмечен(а): ${name}`).first().waitFor({ timeout: 15000 });
   await ctx.close();
 }
 
@@ -38,6 +50,8 @@ async function coordinatorSet(browser, projectId, volunteerName, label) {
   const browser = await chromium.launch();
   const { data: projects } = await db.from('projects').select('id,title');
   readingId = projects.find((p) => p.title === 'Чтение книг в доме престарелых').id;
+  const fairId = projects.find((p) => p.title === 'Ярмарка вещей для семей с детьми').id;
+  const foodId = projects.find((p) => p.title === 'Сбор продуктовых наборов для пожилых').id;
 
   // 1. Volunteer with one organization: feed tabs, apply, pending everywhere.
   const v1 = await session(browser, 'volunteer01@demo.qamqor.test');
@@ -71,8 +85,8 @@ async function coordinatorSet(browser, projectId, volunteerName, label) {
   await v1.page.getByRole('button', { name: 'Записаться' }).click();
   await v1.page.getByText('На рассмотрении').first().waitFor({ timeout: 10000 });
 
-  // 2. Coordinator approves; next-event card and QR.
-  await coordinatorSet(browser, readingId, 'Айгерим Сейткали', 'Принять');
+  // 2. Coordinator approves in «Заявки»; next-event card and QR.
+  await staffApprove(browser, readingId, ['Айгерим Сейткали']);
   await v1.page.goto(`${BASE}/projects/${readingId}`, { waitUntil: 'networkidle' });
   check('approved takes a place', (await free(v1.page)) === freeBefore - 1, `${freeBefore} -> ${await free(v1.page)}`);
   check('bar shows approved and Мой QR', (await bar(v1.page)).includes('Одобрена') && (await bar(v1.page)).includes('Мой QR'));
@@ -84,8 +98,14 @@ async function coordinatorSet(browser, projectId, volunteerName, label) {
   const { data: appRow } = await db.from('project_applications').select('id,checkin_code,status').eq('project_id', readingId).eq('volunteer_id', await userId('volunteer01@demo.qamqor.test')).single();
   check('QR decodes to the check-in URL of this application', qr.decoded === qr.attr && qr.decoded === `http://localhost:3000/checkin/${appRow.checkin_code}`, qr.decoded);
 
-  // 3. Mark attended: /qr updates without a reload.
-  await coordinatorSet(browser, readingId, 'Айгерим Сейткали', 'Отметить участие');
+  // 3. Mark attended: /qr updates without a reload. Check-in opens on the
+  // event day, so this uses today's «Ярмарка вещей».
+  await v1.page.goto(`${BASE}/projects/${fairId}`, { waitUntil: 'networkidle' });
+  await v1.page.getByRole('button', { name: 'Записаться' }).click(); await v1.page.getByText('На рассмотрении').first().waitFor({ timeout: 10000 });
+  await staffApprove(browser, fairId, ['Айгерим Сейткали']);
+  const { data: fairApp } = await db.from('project_applications').select('id').eq('project_id', fairId).eq('volunteer_id', await userId('volunteer01@demo.qamqor.test')).single();
+  await v1.page.goto(`${BASE}/qr?application=${fairApp.id}`, { waitUntil: 'networkidle' });
+  await staffMark(browser, fairId, 'Айгерим Сейткали');
   const t0 = Date.now();
   await v1.page.getByText('Вы отмечены').waitFor({ timeout: 25000 });
   check('/qr shows Вы отмечены without reload', true, `${Math.round((Date.now() - t0) / 1000)}s`);
@@ -96,7 +116,7 @@ async function coordinatorSet(browser, projectId, volunteerName, label) {
   await v7.page.goto(`${BASE}/projects/${readingId}`, { waitUntil: 'networkidle' });
   const f0 = await free(v7.page);
   await v7.page.getByRole('button', { name: 'Записаться' }).click(); await v7.page.getByText('На рассмотрении').first().waitFor();
-  await coordinatorSet(browser, readingId, 'Жанар Омарова', 'Принять');
+  await staffApprove(browser, readingId, ['Жанар Омарова']);
   await v7.page.reload({ waitUntil: 'networkidle' });
   const f1 = await free(v7.page);
   await v7.page.getByRole('button', { name: 'Отменить', exact: true }).click();
@@ -156,7 +176,7 @@ async function coordinatorSet(browser, projectId, volunteerName, label) {
   // 8. Coordinator and admin screens.
   const c = await session(browser, 'coordinator.eco@demo.qamqor.test', { width: 1280, height: 900 });
   const { data: ecoProjects } = await db.from('projects').select('id').eq('organization_id', (await db.from('organizations').select('id').eq('name', 'Демо · Экология').single()).data.id);
-  for (const path of ['/dashboard', '/coordinator/projects', '/coordinator/projects/new', `/coordinator/projects/${ecoProjects[0].id}/applications`, `/coordinator/projects/${ecoProjects[0].id}/edit`, '/profile', '/cabinet']) {
+  for (const path of ['/dashboard', '/cabinet', '/coordinator/applications', '/coordinator/projects', '/coordinator/projects/new', `/coordinator/projects/${ecoProjects[0].id}`, `/coordinator/projects/${ecoProjects[0].id}/applications`, `/coordinator/projects/${ecoProjects[0].id}/edit`, '/coordinator/volunteers', '/coordinator/organization', '/coordinator/more', '/profile']) {
     const r = await c.page.goto(BASE + path, { waitUntil: 'networkidle' });
     check(`coordinator ${path} loads`, r.ok() && !(await c.page.locator('body').innerText()).includes('Application error'));
   }
@@ -169,6 +189,155 @@ async function coordinatorSet(browser, projectId, volunteerName, label) {
   }
   check('admin screens without console errors', a.errors.length === 0, a.errors.join(' | ').slice(0, 300));
   await a.ctx.close();
+
+  // 10. Staff app (Part 3).
+  const help = 'coordinator.help@demo.qamqor.test';
+  const helpId = await userId(help);
+  const nameOf = async (volunteerId) => (await db.from('profiles').select('full_name').eq('id', volunteerId).single()).data.full_name;
+  const fairCounts = async () => {
+    const { data } = await db.from('project_applications').select('status').eq('project_id', fairId);
+    const c = { pending: 0, approved: 0, attended: 0, completed: 0, rejected: 0 }; data.forEach((r) => { c[r.status] += 1; }); return c;
+  };
+
+  // 10a. «Сегодня» shows today's event with the real progress.
+  let fc = await fairCounts();
+  const s1 = await session(browser, help);
+  await s1.page.goto(BASE + '/cabinet', { waitUntil: 'networkidle' });
+  text = await s1.page.locator('main').innerText();
+  check('today shows the event and its progress', text.includes('Ярмарка вещей') && text.includes(`${fc.attended + fc.completed} из ${fc.approved + fc.attended + fc.completed}`), `${fc.attended} / ${fc.approved + fc.attended}`);
+
+  // 10b. «Заявки»: selecting more people than free places blocks the bulk approve.
+  await s1.page.goto(`${BASE}/coordinator/applications?project=${fairId}`, { waitUntil: 'networkidle' });
+  const freeFair = 30 - (fc.approved + fc.attended + fc.completed);
+  await s1.page.getByRole('button', { name: 'Выбрать все' }).click();
+  const bulk = s1.page.getByRole('region', { name: 'Действия с выбранными заявками' });
+  check('over-capacity selection is announced and blocked', (await bulk.innerText()).includes(`свободно ${freeFair}`) && await bulk.getByRole('button', { name: 'Одобрить' }).isDisabled(), `${fc.pending} selected, ${freeFair} free`);
+  await s1.page.getByRole('button', { name: 'Снять выбор' }).click();
+  const { data: pendingFair } = await db.from('project_applications').select('volunteer_id').eq('project_id', fairId).eq('status', 'pending').order('applied_at').limit(2);
+  const pendingNames = await Promise.all(pendingFair.map((r) => nameOf(r.volunteer_id)));
+  await staffApprove(browser, fairId, pendingNames, { width: 390, height: 844 });
+  const fc2 = await fairCounts();
+  check('bulk approve of two on a phone', fc2.approved === fc.approved + 2 && fc2.pending === fc.pending - 2, pendingNames.join(', '));
+  fc = fc2;
+
+  // 10c. Scanner with a fake camera filming a volunteer's QR.
+  const { data: approvedFair } = await db.from('project_applications').select('id,volunteer_id,checkin_code').eq('project_id', fairId).eq('status', 'approved').order('applied_at').limit(2);
+  const [scanApp, linkApp] = approvedFair;
+  const scanName = await nameOf(scanApp.volunteer_id);
+  const video = writeQrVideo(`${BASE}/checkin/${scanApp.checkin_code}`, require('os').tmpdir() + '/qamqor-e2e-qr.y4m');
+  const camBrowser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${video}`] });
+  const camCtx = await newContext(camBrowser); await camCtx.grantPermissions(['camera'], { origin: BASE });
+  const cam = await camCtx.newPage(); const camErrors = []; collectErrors(cam, camErrors);
+  await login(cam, help);
+  await cam.goto(BASE + '/coordinator/scan', { waitUntil: 'networkidle' });
+  const result = cam.locator('#scan-result');
+  const scanned = await result.getByText(/Отмечен\(а\) в \d\d:\d\d/).waitFor({ timeout: 30000 }).then(() => true, () => false);
+  const { data: scannedRow } = await db.from('project_applications').select('status,checked_in_by').eq('id', scanApp.id).single();
+  check('scanner checks the volunteer in', scanned && (await result.innerText()).includes(scanName) && scannedRow.status === 'attended' && scannedRow.checked_in_by === helpId, scanName);
+  const again = await result.getByText(/Уже отмечен\(а\) в/).waitFor({ timeout: 20000 }).then(() => true, () => false);
+  check('scanning the same code again says already checked in', again);
+  check('scanner without console errors', camErrors.filter((e) => !e.includes('navigator.vibrate')).length === 0, camErrors.join(' | ').slice(0, 200));
+  await camBrowser.close();
+
+  // 10d. The /checkin link: calm page for the volunteer and for other organizations, one button for staff.
+  const linkName = await nameOf(linkApp.volunteer_id);
+  const linkUrl = `${BASE}/checkin/${linkApp.checkin_code}`;
+  const { data: linkVolunteer } = await db.from('profiles').select('id').eq('id', linkApp.volunteer_id).single();
+  const { data: authUser } = await db.auth.admin.getUserById(linkVolunteer.id);
+  for (const email of [authUser.user.email, 'coordinator.eco@demo.qamqor.test']) {
+    const o = await session(browser, email);
+    await o.page.goto(linkUrl, { waitUntil: 'networkidle' });
+    const body = await o.page.locator('main').innerText();
+    check(`/checkin as ${email.split('@')[0]} shows the calm page`, body.includes('Этот код сканирует координатор') && !body.includes(linkName));
+    await o.ctx.close();
+  }
+  await s1.page.goto(linkUrl, { waitUntil: 'networkidle' });
+  check('/checkin as staff previews the volunteer', (await s1.page.locator('main').innerText()).includes(linkName));
+  await s1.page.getByRole('button', { name: 'Отметить присутствие' }).click();
+  await s1.page.getByText(/Отмечен\(а\) в/).first().waitFor({ timeout: 15000 });
+  const { data: linkRow } = await db.from('project_applications').select('status').eq('id', linkApp.id).single();
+  check('/checkin marks the volunteer', linkRow.status === 'attended');
+
+  // 10e. Project page: undo a mark, then mark by hand.
+  await s1.page.goto(`${BASE}/coordinator/projects/${fairId}`, { waitUntil: 'networkidle' });
+  await s1.page.getByRole('button', { name: `Снять отметку: ${linkName}` }).click();
+  await s1.page.getByRole('dialog').getByRole('button', { name: 'Снять отметку' }).click();
+  await s1.page.getByText(`Отметка снята: ${linkName}`).first().waitFor({ timeout: 15000 });
+  const { data: undone } = await db.from('project_applications').select('status').eq('id', linkApp.id).single();
+  const { count: undoneHours } = await db.from('volunteer_hours').select('id', { count: 'exact', head: true }).eq('project_id', fairId).eq('volunteer_id', linkApp.volunteer_id);
+  check('undo returns the application to approved and drops its pending hours', undone.status === 'approved' && undoneHours === 0);
+  await s1.page.getByRole('button', { name: `Отметить: ${linkName}` }).click();
+  await s1.page.getByText(`Отмечен(а): ${linkName}`).first().waitFor({ timeout: 15000 });
+  const { data: remarked } = await db.from('project_applications').select('status').eq('id', linkApp.id).single();
+  check('manual mark on the project page', remarked.status === 'attended');
+
+  // 10f. Hours of the past project: confirm all.
+  const certsBefore = (await db.from('certificates').select('id', { count: 'exact', head: true })).count;
+  const { count: waiting } = await db.from('project_applications').select('id', { count: 'exact', head: true }).eq('project_id', foodId).eq('status', 'attended');
+  await s1.page.goto(`${BASE}/coordinator/projects/${foodId}?tab=hours`, { waitUntil: 'networkidle' });
+  await s1.page.getByRole('button', { name: `Подтвердить всем · ${waiting}` }).click();
+  await s1.page.getByRole('dialog').getByRole('button', { name: 'Подтвердить' }).click();
+  await s1.page.getByText(`Часы подтверждены: ${waiting}`).first().waitFor({ timeout: 15000 });
+  const { count: stillAttended } = await db.from('project_applications').select('id', { count: 'exact', head: true }).eq('project_id', foodId).eq('status', 'attended');
+  const certsAfter = (await db.from('certificates').select('id', { count: 'exact', head: true })).count;
+  check('confirm all completes the applications and issues certificates', waiting === 3 && stillAttended === 0 && certsAfter === certsBefore + waiting, `${waiting} confirmed, certificates ${certsBefore} -> ${certsAfter}`);
+
+  // 10g. A project created in the form belongs to the organization and reaches its members.
+  const formTitle = `Е2Е субботник ${Date.now()}`;
+  await s1.page.goto(BASE + '/coordinator/projects/new', { waitUntil: 'networkidle' });
+  check('form shows the organization read-only', (await s1.page.locator('main').innerText()).includes('Организация: Демо · Помощь людям'));
+  await s1.page.fill('#project-title', formTitle);
+  await s1.page.fill('#project-description', 'Убираем двор вместе с жителями района и сажаем цветы.');
+  await s1.page.selectOption('#project-category', 'Экология');
+  await s1.page.selectOption('#project-city', 'Алматы');
+  await s1.page.fill('#project-address', 'ул. Демо, 1 (вымышленный адрес)');
+  await s1.page.fill('#project-start', '2030-05-12T10:00'); await s1.page.fill('#project-end', '2030-05-12T14:00');
+  await s1.page.fill('#project-whatsapp', 'https://chat.whatsapp.com/DemoE2E');
+  await s1.page.selectOption('#project-status', 'published');
+  await Promise.all([s1.page.waitForURL(/\/coordinator\/projects\/[0-9a-f-]{36}$/), s1.page.getByRole('button', { name: 'Создать проект' }).click()]);
+  const { data: created } = await db.from('projects').select('status,organization_id,organizations(name)').eq('title', formTitle).single();
+  check('created project belongs to the organization and is published', created.status === 'published' && created.organizations.name === 'Демо · Помощь людям');
+  for (const [email, expected] of [['volunteer01@demo.qamqor.test', 1], ['volunteer02@demo.qamqor.test', 0]]) {
+    const m = await session(browser, email);
+    await m.page.goto(BASE + '/dashboard', { waitUntil: 'networkidle' });
+    check(`${email.split('@')[0]} ${expected ? 'sees' : 'does not see'} it in «Мои организации»`, (await m.page.getByText(formTitle).count()) === expected);
+    await m.ctx.close();
+  }
+
+  // 10h. Other organizations' staff cannot open this organization's staff pages.
+  const eco = await session(browser, 'coordinator.eco@demo.qamqor.test');
+  const v01Id = await userId('volunteer01@demo.qamqor.test');
+  for (const path of [`/coordinator/projects/${fairId}`, `/coordinator/projects/${fairId}/edit`, `/coordinator/volunteers/${v01Id}`]) {
+    // The (app) loading boundary streams the page, so the status stays 200; the not-found page is what counts.
+    await eco.page.goto(BASE + path, { waitUntil: 'networkidle' });
+    const body = await eco.page.locator('main').innerText();
+    check(`coordinator.eco gets «Страница не найдена» on ${path.replace(/[0-9a-f-]{36}/, ':id')}`, body.includes('Страница не найдена') && !body.includes('Ярмарка') && !body.includes('Айгерим'));
+  }
+  await eco.page.goto(`${BASE}/projects/${fairId}`, { waitUntil: 'networkidle' });
+  check('public page has no manage bar for other organizations', (await eco.page.getByRole('link', { name: 'Управлять проектом' }).count()) === 0);
+  await eco.ctx.close();
+  await s1.page.goto(`${BASE}/projects/${fairId}`, { waitUntil: 'networkidle' });
+  check('public page shows «Управлять проектом» to staff', (await s1.page.getByRole('link', { name: 'Управлять проектом' }).count()) === 1);
+
+  // 10i. Volunteers: search and detail.
+  await s1.page.goto(`${BASE}/coordinator/volunteers?q=${encodeURIComponent('Айгерим')}`, { waitUntil: 'networkidle' });
+  text = await s1.page.locator('main').innerText();
+  check('volunteer search finds one person', text.includes('Волонтёры · 1') && text.includes('Айгерим Сейткали'));
+  await s1.page.getByRole('link', { name: /Айгерим Сейткали/ }).first().click(); await s1.page.waitForURL(/volunteers\/[0-9a-f-]{36}/); await s1.page.waitForLoadState('networkidle');
+  text = await s1.page.locator('main').innerText();
+  check('volunteer page shows history and no contacts', text.includes('Заявки в проекты организации') && text.includes('Ярмарка вещей') && !/@demo\.qamqor\.test|\+7 ?700/.test(text));
+  check('staff screens without console errors', s1.errors.length === 0, s1.errors.join(' | ').slice(0, 300));
+  await s1.ctx.close();
+
+  // 10j. No horizontal scroll at 360 px on the staff screens.
+  const narrow = await session(browser, help, { width: 360, height: 780 });
+  const wide = [];
+  for (const path of ['/cabinet', `/coordinator/applications?project=${fairId}`, '/coordinator/projects', `/coordinator/projects/${fairId}`, `/coordinator/projects/${foodId}?tab=hours`, '/coordinator/projects/new', '/coordinator/volunteers', '/coordinator/organization', '/coordinator/more', '/profile']) {
+    await narrow.page.goto(BASE + path, { waitUntil: 'networkidle' });
+    if (!(await noHorizontalScroll(narrow.page))) wide.push(path);
+  }
+  check('no horizontal scroll at 360 px', wide.length === 0, wide.join(', '));
+  await narrow.ctx.close();
 
   // 9. Same Almaty time on every screen in all three languages (Посадка деревьев: 10:00–14:00 Almaty).
   const trees = projects.find((p) => p.title === 'Посадка деревьев в парке Демо').id;

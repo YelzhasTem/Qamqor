@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { OrganizationAvatar } from "@/components/organizations/organization-avatar";
 import { Button } from "@/components/ui/button";
-import { ConfirmSheet } from "@/components/volunteer/confirm-sheet";
+import { ConfirmSheet } from "@/components/shared/confirm-sheet";
 import { errorText, toErrorCode } from "@/lib/errors";
 import { fill, plural } from "@/lib/i18n/format";
 import { createClient } from "@/lib/supabase/client";
