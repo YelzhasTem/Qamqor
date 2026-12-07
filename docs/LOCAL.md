@@ -122,6 +122,6 @@ The build runs after the stack starts because the app needs the local URL and an
 ## Troubleshooting
 
 - **`supabase start` cannot pull images** (for example `Forbidden` from a CDN behind a corporate proxy): pull from Docker Hub instead with `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io npm run db:start`.
-- **`npm run dev` answers 500 with a `next/font` error after `npm run build`**: stop the server, `rm -rf .next`, start it again.
+- **`npm run build` fails, or `npm run dev` answers 500, with "An error occurred in `next/font`" and "Cannot read properties of null (reading '1')"**: run it again (for the dev server: stop it, `rm -rf .next`, start it again). The brand font is downloaded from Google Fonts at build time, and about one answer in twenty lists the font files as `https://fonts.gstatic.com/l/font?kit=…` without a file extension, which the font loader of Next.js 15.5 cannot read. CI tries the build twice for this reason. Keeping the font files in the repository (`next/font/local`) would remove the download.
 - **Ports already in use**: another Supabase project is running. Stop it with `npx supabase stop --project-id <name>` or change the ports in `supabase/config.toml`.
 - **Signed in but every page sends you to the organization picker**: that account has not finished onboarding yet. Pick organizations (or none) and press **Продолжить**.
