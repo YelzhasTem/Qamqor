@@ -14,6 +14,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import demoPasswordModule from "./lib/demo-password.cjs";
 
 const zones = ["UTC", "America/New_York", "Pacific/Kiritimati"];
 
@@ -67,7 +68,7 @@ assert.equal(time.almatyInputToIso("not a date"), null);
 
 // 3. Saved by the project's coordinator under RLS, read back from the database.
 const coordinator = createClient(url, anonKey, clientOptions);
-assert.ifError((await coordinator.auth.signInWithPassword({ email: "coordinator.animals@demo.qamqor.test", password: "qamqor-demo-local" })).error);
+assert.ifError((await coordinator.auth.signInWithPassword({ email: "coordinator.animals@demo.qamqor.test", password: demoPasswordModule.demoPassword() })).error);
 const { data: draft, error: draftError } = await coordinator
   .from("projects")
   .select("id, start_date, end_date")

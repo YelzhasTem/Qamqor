@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-button text-[15px] font-semibold transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-[18px] [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-button text-[15px] font-semibold transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:border-transparent disabled:bg-inset disabled:text-ink-muted disabled:shadow-none [&_svg]:size-[18px] [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -16,9 +16,9 @@ const buttonVariants = cva(
         secondary: "border border-control bg-surface text-ink hover:bg-page",
         /** Alias of secondary kept for existing screens. */
         outline: "border border-control bg-surface text-ink hover:bg-page",
-        ghost: "text-ink hover:bg-inset",
+        ghost: "text-ink hover:bg-inset disabled:bg-transparent",
         destructive: "border border-negative-foreground/30 bg-negative text-negative-foreground hover:bg-negative/70",
-        link: "h-auto px-0 text-ink underline underline-offset-4 decoration-control hover:decoration-ink",
+        link: "h-auto px-0 text-ink underline underline-offset-4 decoration-control hover:decoration-ink disabled:bg-transparent",
       },
       size: {
         default: "h-11 px-4",

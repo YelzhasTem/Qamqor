@@ -1,7 +1,18 @@
-const { chromium } = require('playwright');
+// Playwright is not a project dependency: use a local install if there is one,
+// otherwise the global one (npm install -g playwright).
+function loadPlaywright() {
+  try {
+    return require('playwright');
+  } catch {
+    const root = require('child_process').execSync('npm root -g').toString().trim();
+    return require(require('path').join(root, 'playwright'));
+  }
+}
+const { chromium } = loadPlaywright();
 const BASE = 'http://localhost:3000';
-// The shared local demo password from docs/DEMO.md (local stack only).
-const PASSWORD = process.env.DEMO_PASSWORD ?? 'qamqor-demo-local';
+const { demoPassword } = require('../lib/demo-password.cjs');
+// The shared local demo password, read from docs/DEMO.md or DEMO_PASSWORD.
+const PASSWORD = demoPassword();
 async function newContext(browser, { width = 390, height = 844, locale = 'ru', tz = 'Europe/Berlin' } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, timezoneId: tz });
   await ctx.addCookies([{ name: 'qamqor-language', value: locale, url: BASE }]);

@@ -1,0 +1,47 @@
+# Kazakh strings to review
+
+Russian is the source language. The Kazakh copy was written without a native
+speaker, so these strings are the ones we are least sure about. Please check
+them first; everything else in `src/lib/i18n/dictionaries/` is worth a read too.
+
+How to fix one: change the `kk` value in the file named in the key column
+(`src/lib/i18n/dictionaries/<first part of the key>.ts`, except `marketing`,
+`auth` and `organizations`, which are their own files). `npm run typecheck`
+fails if a key goes missing.
+
+| # | Part | Key | Russian | Kazakh now | What to check |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 | marketing.hero.lead | …записывайтесь в два касания. | …екі рет басып жазылыңыз. | Natural way to say "in two taps". |
+| 2 | 1 | marketing.forOrganizations.title | Учёт волонтёров без таблиц и чатов | Еріктілер есебі — кестесіз және чатсыз | Reads like a slogan? |
+| 3 | 1 | marketing.organizations.title | Организации на Qamqor | Qamqor платформасындағы ұйымдар | Shorter form possible? |
+| 4 | 1 | marketing.hero.forOrganizations | Для организаций | Ұйымдарға | "For organizations" as a link label. |
+| 5 | 1 | marketing.howItWorks.steps.2.title | Получите часы и сертификат | Сағат пен сертификат алыңыз | |
+| 6 | 1 | organizations.joined | Вступили | Қосылдыңыз | Button state after joining. |
+| 7 | 1 | organizations.myOrganizationsCount | Вы состоите: {count} | Мүшесісіз: {count} | |
+| 8 | 1 | organizations.staffRole.head, coordinator.organization.roles.head | Руководитель | Басшы | Staff role name; «Жетекші»? |
+| 9 | 1 | statuses.hours.pending | Ждут подтверждения | Растауды күтуде | |
+| 10 | 1 | statuses.hours.rejected | Не подтверждены | Расталмады | |
+| 11 | 1 | statuses.application.attended | Участие отмечено | Қатысуы белгіленді | |
+| 12 | 1 | statuses.project.cancelled | Отменён | Тоқтатылды | «Болдырылмады»? Must match #25. |
+| 13 | 1 | auth.validation.fallback | Проверьте это поле | Бұл өрісті тексеріңіз | |
+| 14 | 1 | auth.resendIn | Отправить повторно через {seconds} сек. | {seconds} сек. кейін қайта жіберуге болады | |
+| 15 | 2 | volunteer.project.places | Свободно {free} из {total} мест | Бос орын: {free} / {total} | Same idea as #22; pick one wording for both. |
+| 16 | 2 | volunteer.qr.attended | Вы отмечены | Сіз белгілендіңіз | |
+| 17 | 2 | volunteer.bar.joinNotice | Вы вступите в организацию «{name}» | Сіз «{name}» ұйымына қосыласыз | |
+| 18 | 2 | volunteer.profile.leaveCancels | Будет отменена {count} заявка на предстоящие события. | Алдағы іс-шараларға берілген {count} өтінім қайтарылады. | «қайтарылады» or «жойылады»? |
+| 19 | 2 | (Intl) weekday abbreviations | пн вт ср чт пт сб вс | дс сс ср бс жм сб жс | Come from the browser's `kk-KZ` data; tell us if the app should spell its own. |
+| 20 | 3 | coordinator.common.checkedInAt | Отмечен(а) в {time} | {time}-де белгіленді | The suffix after a time should follow the number (10:25-те, 09:40-та). We use one fixed «-де». |
+| 21 | 3 | coordinator.common.alreadyCheckedInAt | Уже отмечен(а) в {time} | {time}-де белгіленіп қойған | Same suffix question as #20. |
+| 22 | 3 | coordinator.common.places | Свободно {free} из {total} мест | {total} орынның {free} бос | See #15. |
+| 23 | 3 | coordinator.today.progressLabel, coordinator.project.checkedInCount | Отмечено {done} из {total} | {total} адамның {done} белгіленді | |
+| 24 | 3 | coordinator.shell.applicationsBadge | Заявки, {count} новых | Өтінімдер, жаңасы: {count} | Read aloud by screen readers on the tab. |
+| 25 | 3 | coordinator.project.cancelProject | Отменить проект | Жобаны тоқтату | See #12. |
+| 26 | 3 | coordinator.today.reject, coordinator.applications.reject | Отклонить | Қабылдамау | |
+| 27 | 3 | coordinator.project.decline | Не подтверждать | Растамау | Hours not confirmed for one person. |
+| 28 | 3 | coordinator.common.keep | Не сейчас | Қазір емес | Cancel button in confirmation sheets. |
+| 29 | 3 | coordinator.common.forDate | на {date} | {date} күнге | "Application for 29 Nov". |
+| 30 | 3 | coordinator.checkin.markPresent | Отметить присутствие | Қатысқанын белгілеу | |
+| 31 | 3 | coordinator.shell.more | Ещё | Тағы | Tab bar label, very short space. |
+| 32 | 3 | coordinator.form.validation.endBeforeStart | Окончание должно быть позже начала | Аяқталуы басталуынан кейін болуы керек | |
+| 33 | 3 | coordinator.admin.roleNotice | Смена роли здесь не делает человека сотрудником организации… | Мұнда рөлді өзгерту адамды ұйым қызметкері етпейді… | |
+| 34 | 3 | coordinator.project.staffBar | Вы в команде организации этого проекта | Сіз осы жоба ұйымының командасындасыз | |

@@ -13,9 +13,11 @@
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
 import { clientOptions, getLocalSupabaseConfig } from "./lib/local-supabase.mjs";
+import demoPasswordModule from "./lib/demo-password.cjs";
 
 export const DEMO_DOMAIN = "demo.qamqor.test";
-export const DEMO_PASSWORD = "qamqor-demo-local";
+// Read from docs/DEMO.md (or DEMO_PASSWORD), the only place it is written down.
+export const DEMO_PASSWORD = demoPasswordModule.demoPassword();
 
 const { url, serviceKey } = getLocalSupabaseConfig();
 const admin = createClient(url, serviceKey, clientOptions);
@@ -82,18 +84,24 @@ const volunteerNames = [
   "Олжас Иманбаев", "Алина Ким", "Максим Цой", "Екатерина Иванова", "Артём Пак",
   "Аружан Шарипова", "Нуржан Ибраев", "Малика Абдрахманова", "Ақжол Серікбаев", "Әлия Құдайбергенова",
   "Ұлжан Өтегенова", "Ғалым Жүсіпов", "Іңкәр Нұрланқызы", "Дмитрий Ли", "Гүлнұр Сәрсенбаева",
+  // 41-60: more members of «Помощь людям», so its event has a real crowd.
+  "Нұрсұлтан Әбілов", "Айым Қасенова", "Ернұр Төлеуов", "Мөлдір Байғабылова", "Темірлан Ахатов",
+  "Аяжан Сұлтанова", "Бауыржан Ермеков", "Лаура Жақсыбекова", "Ринат Сағындықов", "Диляра Хасанова",
+  "Арсен Мұратов", "Зарина Алимова", "Еркебұлан Досжанов", "Камилла Нұрова", "Владислав Ким",
+  "Асем Жұмаділова", "Дамир Рахимов", "Інжу Сейітова", "Алмас Құрманов", "Карина Оразбаева",
 ];
 
 const orgKeys = organizations.map((organization) => organization.key);
 
 // Volunteers 1-21: one organization. 22-35: two or three. 36-40: none and not
-// onboarded, so they land on the organization picker.
+// onboarded, so they land on the organization picker. 41-60: «Помощь людям».
 function membershipsFor(index) {
   if (index <= 21) return [orgKeys[(index - 1) % 3]];
   if (index <= 35) {
     if (index % 3 === 0) return [...orgKeys];
     return [orgKeys[index % 3], orgKeys[(index + 1) % 3]];
   }
+  if (index >= 41) return ["help"];
   return [];
 }
 
@@ -104,7 +112,7 @@ const volunteers = volunteerNames.map((fullName, position) => {
     fullName,
     profileRole: "volunteer",
     orgs: membershipsFor(index),
-    onboarded: index <= 35,
+    onboarded: index <= 35 || index >= 41,
   };
 });
 
@@ -210,10 +218,12 @@ async function main() {
 
   const coordinatorOf = (key) => ids[`coordinator.${key}@${DEMO_DOMAIN}`];
 
-  // Today's project spans the working day, but always stays open for at least
-  // another hour so applications can be created whenever the seed runs.
-  const todayStart = new Date(Math.min(at(0, 9, now).getTime(), now - HOUR));
-  const todayEnd = new Date(Math.max(at(0, 19, now).getTime(), now + 2 * HOUR));
+  // Today's project runs 09:00-19:00 Almaty time. When the seed runs outside
+  // those hours, it starts or ends on the nearest full hour that keeps it
+  // running for at least another hour, so check-in always works.
+  const almatyHour = Math.floor((now - almatyDayStart(now)) / HOUR);
+  const todayStart = at(0, Math.min(9, almatyHour), now);
+  const todayEnd = at(0, Math.max(19, almatyHour + 2), now);
 
   const projects = [
     {
@@ -227,7 +237,7 @@ async function main() {
       key: "help-today", org: "help", kind: "today",
       title: "Ярмарка вещей для семей с детьми",
       description: "Демонстрационный проект. Принимаем и сортируем одежду, помогаем семьям выбрать вещи по размеру, следим за порядком в зале.",
-      address: "пр. Демо-Абая, 10 (вымышленный адрес)", hours: 6, capacity: 12, start: todayStart, end: todayEnd,
+      address: "пр. Демо-Абая, 10 (вымышленный адрес)", hours: 6, capacity: 30, start: todayStart, end: todayEnd,
       benefits: ["volunteer_hours", "meals"],
     },
     {
@@ -320,8 +330,10 @@ async function main() {
 
   // Applications: [project, member index within the org, final status].
   const plan = {
-    "help-past": ["completed", "completed", "completed", "completed", "attended", "rejected"],
-    "help-today": ["approved", "approved", "approved", "approved", "pending", "pending"],
+    // A past project whose hours still wait for the coordinator (three attended).
+    "help-past": ["completed", "completed", "completed", "completed", "attended", "attended", "attended", "rejected"],
+    // The event of the day: 30 places, 24 approved of whom 11 already checked in, 9 new.
+    "help-today": [...Array(11).fill("attended"), ...Array(13).fill("approved"), ...Array(9).fill("pending")],
     "help-upcoming": ["approved", "pending", "pending", "rejected"],
     "eco-past": ["completed", "completed", "completed", "attended", "attended"],
     "eco-upcoming": ["approved", "approved", "pending", "pending", "pending", "rejected"],
