@@ -18,7 +18,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const profile = await getCurrentProfile();
   if (!profile) redirect("/auth/login");
   if (await getStaffMembership()) redirect("/cabinet");
-  if (profile.role === "admin") redirect("/admin/users");
+  if (profile.role === "admin") redirect("/admin/organizations");
   if (profile.role !== "volunteer") return null;
   const { tab } = await searchParams;
   return <VolunteerFeedPage profile={profile} scope={tab === "all" ? "all" : "mine"} />;

@@ -1035,6 +1035,124 @@ try {
     assert.deepEqual(data, { id: project, coordinator_id: null, organization_id: activeOrg });
   });
 
+  // Part 4: admin, organizations and teams -----------------------------------------
+
+  const emailOf = (label) => `access-${label}-${suffix}@example.test`;
+
+  await check("organizations: only the admin creates and edits them, a taken slug answers slug_taken, nobody deletes", async () => {
+    expectError(await member.client.from("organizations").insert({ slug: `access-team-forbidden-${suffix}`, name: "Forbidden" }), null, "volunteer insert");
+    const { data, error } = await platformAdmin.client.from("organizations").insert({ slug: `access-team-${suffix}`, name: `Access team ${suffix}`, summary: "Temporary", city: "Алматы" }).select("id").single();
+    assert.ifError(error);
+    createdOrgs.push(data.id);
+    expectError(await platformAdmin.client.from("organizations").insert({ slug: `access-team-${suffix}`, name: "Duplicate" }), "slug_taken", "duplicate slug");
+    const { data: renamed } = await platformAdmin.client.from("organizations").update({ summary: "Edited" }).eq("id", data.id).select("summary").single();
+    assert.equal(renamed.summary, "Edited");
+    const { data: deleted } = await platformAdmin.client.from("organizations").delete().eq("id", data.id).select("id");
+    assert.equal(deleted?.length ?? 0, 0, "organizations are hidden, never deleted");
+  });
+
+  const teamOrg = (await admin.from("organizations").select("id").eq("slug", `access-team-${suffix}`).single()).data.id;
+  const future = { head: await extraVolunteer("team-head"), coordinator: await extraVolunteer("team-coordinator"), second: await extraVolunteer("team-second") };
+
+  await check("set_org_staff: the admin appoints a head by e-mail; profile role, membership and onboarding follow; applications stay", async () => {
+    const project = await staffProject(coordinator, coordinatorId, "team-apps", { startsInHours: 24 });
+    const appId = await applyAs(future.head, project);
+    const { error } = await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-head").toUpperCase(), new_role: "head" });
+    assert.ifError(error);
+    const { data: membership } = await admin.from("organization_members").select("role").eq("organization_id", teamOrg).eq("user_id", future.head.id).single();
+    assert.equal(membership.role, "head");
+    const { data: profile } = await admin.from("profiles").select("role, onboarded_at").eq("id", future.head.id).single();
+    assert.equal(profile.role, "coordinator");
+    assert(profile.onboarded_at, "onboarded_at is set");
+    assert.equal((await statusOf(appId)).status, "pending", "existing applications are left alone");
+  });
+
+  await check("set_org_staff refuses unknown and unconfirmed e-mails, admins and staff of another organization", async () => {
+    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: `nobody-${suffix}@example.test`, new_role: "coordinator" }), "user_not_found", "unknown");
+    const { data: unconfirmed } = await admin.auth.admin.createUser({ email: emailOf("unconfirmed"), password, email_confirm: false });
+    createdUsers.push(unconfirmed.user.id);
+    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("unconfirmed"), new_role: "coordinator" }), "user_not_found", "unconfirmed");
+    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("platform-admin"), new_role: "coordinator" }), "cannot_appoint_admin", "admin");
+    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("foreign"), new_role: "coordinator" }), "already_staff_elsewhere", "staff elsewhere");
+    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-second"), new_role: "volunteer" }), "invalid_input", "volunteer role");
+  });
+
+  await check("a head appoints coordinators of their own organization only; coordinators and volunteers appoint nobody", async () => {
+    assert.ifError((await future.head.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-coordinator"), new_role: "coordinator" })).error);
+    const { data } = await admin.from("organization_members").select("role").eq("organization_id", teamOrg).eq("user_id", future.coordinator.id).single();
+    assert.equal(data.role, "coordinator");
+    expectError(await future.head.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-second"), new_role: "head" }), "not_allowed", "head appoints a head");
+    expectError(await future.head.client.rpc("set_org_staff", { target_org: activeOrg, user_email: emailOf("team-second"), new_role: "coordinator" }), "not_allowed", "head of another organization");
+    expectError(await future.coordinator.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-second"), new_role: "coordinator" }), "not_allowed", "coordinator");
+    expectError(await member.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-second"), new_role: "coordinator" }), "not_allowed", "volunteer");
+    expectError(await future.head.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-head"), new_role: "coordinator" }), "not_allowed", "head demotes themselves");
+  });
+
+  await check("remove_org_staff: a head removes coordinators only, never a head or themselves; the admin removes anyone", async () => {
+    expectError(await future.head.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: future.head.id }), "not_allowed", "head removes themselves");
+    expectError(await future.coordinator.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: future.head.id }), "not_allowed", "coordinator removes the head");
+    expectError(await future.head.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: member.id }), "not_in_team", "not in the team");
+    assert.ifError((await future.head.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: future.coordinator.id })).error);
+    const { data: membership } = await admin.from("organization_members").select("role").eq("organization_id", teamOrg).eq("user_id", future.coordinator.id).single();
+    assert.equal(membership.role, "volunteer");
+    const { data: profile } = await admin.from("profiles").select("role").eq("id", future.coordinator.id).single();
+    assert.equal(profile.role, "volunteer");
+    assert.equal((await future.coordinator.client.rpc("is_org_staff", { target_org: teamOrg })).data, false);
+    // The person can be appointed again, now somewhere else.
+    assert.ifError((await platformAdmin.client.rpc("set_org_staff", { target_org: activeOrg, user_email: emailOf("team-coordinator"), new_role: "coordinator" })).error);
+    assert.ifError((await platformAdmin.client.rpc("remove_org_staff", { target_org: activeOrg, target_user: future.coordinator.id })).error);
+  });
+
+  await check("admin_set_user_role is gone: nothing creates a coordinator without an organization", async () => {
+    expectError(await platformAdmin.client.rpc("admin_set_user_role", { target_user_id: member.id, new_role: "coordinator" }), null, "old role switch");
+    const { error } = await platformAdmin.client.from("profiles").update({ role: "coordinator" }).eq("id", member.id);
+    assert(error, "role is not writable by clients");
+  });
+
+  await check("admin_organizations and admin_organization_team: the admin only, numbers and the team, nothing about applications or hours of people", async () => {
+    const { data, error } = await platformAdmin.client.rpc("admin_organizations");
+    assert.ifError(error);
+    const row = data.find((item) => item.id === teamOrg);
+    assert.equal(Number(row.team_size), 1);
+    assert.deepEqual(Object.keys(row).sort(), ["category", "city", "confirmed_hours", "created_at", "id", "logo_url", "name", "projects", "slug", "status", "summary", "team_size", "volunteers"]);
+    const { data: team } = await platformAdmin.client.rpc("admin_organization_team", { target_org: teamOrg });
+    assert.deepEqual(team.map((item) => [item.user_id, item.role, item.email]), [[future.head.id, "head", emailOf("team-head")]]);
+    expectError(await future.head.client.rpc("admin_organizations"), "not_allowed", "head");
+    expectError(await future.head.client.rpc("admin_organization_team", { target_org: teamOrg }), "not_allowed", "head team");
+    expectError(await member.client.rpc("admin_list_users"), "not_allowed", "volunteer user list");
+    const { data: applications } = await platformAdmin.client.from("project_applications").select("id").limit(5);
+    const { data: hours } = await platformAdmin.client.from("volunteer_hours").select("id").limit(5);
+    assert.equal((applications?.length ?? 0) + (hours?.length ?? 0), 0, "the admin reads no applications or hours");
+  });
+
+  await check("hiding an organization: its projects leave the feed and its head is no longer staff", async () => {
+    const project = await staffProject(future.head.client, future.head.id, "hidden-feed", { startsInHours: 24 }).catch(() => null);
+    // staffProject inserts into activeOrg; create one in the team organization instead.
+    if (project) await admin.from("projects").delete().eq("id", project);
+    const { data: own, error } = await future.head.client.from("projects").insert({
+      coordinator_id: future.head.id, organization_id: teamOrg, title: `Access hidden ${suffix}`, description: "Temporary project for the hidden organization check.",
+      category: "Другое", city: "Алматы", address: "x", start_date: new Date(Date.now() + 86_400_000).toISOString(), end_date: new Date(Date.now() + 90_000_000).toISOString(),
+      volunteer_hours: 0, benefits: ["meals"], required_volunteers: 3, status: "draft",
+    }).select("id").single();
+    assert.ifError(error);
+    assert.ifError((await future.head.client.from("project_whatsapp_groups").insert({ project_id: own.id, whatsapp_group_url: "https://chat.whatsapp.com/AccessHidden" })).error);
+    assert.ifError((await future.head.client.from("projects").update({ status: "published" }).eq("id", own.id)).error);
+    const seen = await future.second.client.rpc("volunteer_feed", { scope: "all", page_size: 100 });
+    assert(seen.data.some((item) => item.project_id === own.id));
+    assert.ifError((await platformAdmin.client.from("organizations").update({ status: "hidden" }).eq("id", teamOrg)).error);
+    const gone = await future.second.client.rpc("volunteer_feed", { scope: "all", page_size: 100 });
+    assert(!gone.data.some((item) => item.project_id === own.id));
+    assert.equal((await future.head.client.rpc("is_org_staff", { target_org: teamOrg })).data, false);
+    const { data: ownRow } = await future.head.client.from("organization_members").select("role, organizations(status)").eq("user_id", future.head.id).eq("role", "head").single();
+    assert.equal(ownRow.organizations, null, "the head still sees their membership, not the hidden organization");
+  });
+
+  await check("admin_delete_volunteer_user answers with codes and refuses staff", async () => {
+    expectError(await member.client.rpc("admin_delete_volunteer_user", { target_user_id: future.second.id }), "not_allowed", "volunteer");
+    expectError(await platformAdmin.client.rpc("admin_delete_volunteer_user", { target_user_id: coordinatorId }), "not_a_volunteer", "staff");
+    expectError(await platformAdmin.client.rpc("admin_delete_volunteer_user", { target_user_id: crypto.randomUUID() }), "user_not_found", "unknown");
+  });
+
   for (const name of results) console.log(`  ok  ${name}`);
   console.log(`Organization access checks passed (${results.length}).`);
 } finally {

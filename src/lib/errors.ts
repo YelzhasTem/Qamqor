@@ -50,7 +50,17 @@ const personalCodes = [
   "hours_not_confirmed",
 ] as const;
 
-export const appErrorCodes = [...volunteerCodes, ...staffCodes, ...personalCodes] as const;
+// Part 4: admin screens and teams.
+const adminCodes = [
+  "not_allowed",
+  "user_not_found",
+  "cannot_appoint_admin",
+  "already_staff_elsewhere",
+  "not_in_team",
+  "slug_taken",
+] as const;
+
+export const appErrorCodes = [...volunteerCodes, ...staffCodes, ...personalCodes, ...adminCodes] as const;
 
 export type AppErrorCode = (typeof appErrorCodes)[number];
 
@@ -79,6 +89,7 @@ export function toErrorCode(error: ErrorLike | unknown): AppErrorCode {
 /** Translated message for an error code, for toasts and form messages. */
 export function errorText(code: string | null | undefined, t: Dictionary) {
   if (!isAppErrorCode(code)) return t.volunteer.errors.unknown;
+  if (code in t.admin.errors) return t.admin.errors[code as keyof Dictionary["admin"]["errors"]];
   if (code in t.personal.errors) return t.personal.errors[code as keyof Dictionary["personal"]["errors"]];
   if (code in t.coordinator.errors) return t.coordinator.errors[code as keyof Dictionary["coordinator"]["errors"]];
   return t.volunteer.errors[code as keyof Dictionary["volunteer"]["errors"]];

@@ -269,7 +269,7 @@ const ru = {
     events: "Событий проведено",
     hours: "Подтверждённых часов",
     team: "Команда",
-    contactAdmin: "Чтобы изменить данные организации или состав команды, напишите администратору платформы.",
+    contactAdmin: "Чтобы изменить данные организации, напишите администратору платформы.",
     roles: { coordinator: "Координатор", head: "Руководитель" },
   },
   more: {
@@ -279,9 +279,6 @@ const ru = {
   },
   profile: {
     organization: "Организация",
-  },
-  admin: {
-    roleNotice: "Смена роли здесь не делает человека сотрудником организации: команды организаций назначаются отдельно.",
   },
   errors: {
     not_staff: "Это доступно только команде организации.",
@@ -568,7 +565,7 @@ const kk: CoordinatorCopy = {
     events: "Өткізілген іс-шара",
     hours: "Расталған сағат",
     team: "Команда",
-    contactAdmin: "Ұйым деректерін немесе команда құрамын өзгерту үшін платформа әкімшісіне жазыңыз.",
+    contactAdmin: "Ұйым деректерін өзгерту үшін платформа әкімшісіне жазыңыз.",
     roles: { coordinator: "Үйлестіруші", head: "Басшы" },
   },
   more: {
@@ -578,9 +575,6 @@ const kk: CoordinatorCopy = {
   },
   profile: {
     organization: "Ұйым",
-  },
-  admin: {
-    roleNotice: "Мұнда рөлді өзгерту адамды ұйым қызметкері етпейді: ұйым командалары бөлек тағайындалады.",
   },
   errors: {
     not_staff: "Бұл тек ұйым командасына қолжетімді.",
@@ -865,7 +859,7 @@ const en: CoordinatorCopy = {
     events: "Events held",
     hours: "Confirmed hours",
     team: "Team",
-    contactAdmin: "To change the organization's details or its team, write to the platform administrator.",
+    contactAdmin: "To change the organization's details, write to the platform admin.",
     roles: { coordinator: "Coordinator", head: "Head" },
   },
   more: {
@@ -875,9 +869,6 @@ const en: CoordinatorCopy = {
   },
   profile: {
     organization: "Organization",
-  },
-  admin: {
-    roleNotice: "Changing the role here does not make anyone staff of an organization: organization teams are assigned separately.",
   },
   errors: {
     not_staff: "Only the organization's team can do this.",

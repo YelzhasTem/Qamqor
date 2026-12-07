@@ -413,11 +413,18 @@ isOneToOne: false
                            },
 "admin_list_users":
 { Args: Record<PropertyKey, never>; Returns: {
-              "avatar_url": string,"created_at": string,"email": string,"full_name": string,"id": string,"role": Database["public"]['Enums']["user_role"]
+              "avatar_url": string,"created_at": string,"email": string,"full_name": string,"id": string,"org_role": Database["public"]['Enums']["org_role"],"organization_id": string,"organization_name": string,"role": Database["public"]['Enums']["user_role"]
             }[]
                            },
-"admin_set_user_role":
-{ Args: { "new_role": Database["public"]['Enums']["user_role"],"target_user_id": string }; Returns: Database["public"]['Enums']["user_role"]
+"admin_organization_team":
+{ Args: { "target_org": string }; Returns: {
+              "email": string,"full_name": string,"joined_at": string,"role": Database["public"]['Enums']["org_role"],"user_id": string
+            }[]
+                           },
+"admin_organizations":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "category": string,"city": string,"confirmed_hours": number,"created_at": string,"id": string,"logo_url": string,"name": string,"projects": number,"slug": string,"status": string,"summary": string,"team_size": number,"volunteers": number
+            }[]
                            },
 "apply_to_project":
 { Args: { "target": string }; Returns: {
@@ -500,6 +507,9 @@ isOneToOne: false
 "is_admin":
 { Args: { "user_id"?: string }; Returns: boolean
                            },
+"is_org_head":
+{ Args: { "target_org": string,"target_user"?: string }; Returns: boolean
+                           },
 "is_org_staff":
 { Args: { "target_org": string,"target_user"?: string }; Returns: boolean
                            },
@@ -568,11 +578,17 @@ isOneToOne: false
 "project_not_ended":
 { Args: { "target_project": string }; Returns: boolean
                            },
+"remove_org_staff":
+{ Args: { "target_org": string,"target_user": string }; Returns: undefined
+                           },
 "set_application_status":
 { Args: { "application_ids": (string)[],"new_status": Database["public"]['Enums']["application_status"] }; Returns: number
                            },
 "set_hours":
 { Args: { "application_ids": (string)[],"decision": string,"hours_values"?: (number)[] }; Returns: number
+                           },
+"set_org_staff":
+{ Args: { "new_role": Database["public"]['Enums']["org_role"],"target_org": string,"user_email": string }; Returns: string
                            },
 "volunteer_feed":
 { Args: { "page_offset"?: number,"page_size"?: number,"scope"?: string }; Returns: {

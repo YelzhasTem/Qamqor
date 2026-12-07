@@ -16,6 +16,7 @@ export default async function CabinetPage() {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/auth/login");
   if (profile.role === "volunteer") redirect("/hours");
+  if (profile.role === "admin") redirect("/admin/organizations");
   const { membership } = await requireStaff();
   const organizationId = membership.organization.id;
 

@@ -1,5 +1,6 @@
 import type { Locale } from "@/lib/i18n/config";
 import { withBrand } from "@/lib/i18n/format";
+import { admin } from "@/lib/i18n/dictionaries/admin";
 import { auth } from "@/lib/i18n/dictionaries/auth";
 import { common } from "@/lib/i18n/dictionaries/common";
 import { coordinator } from "@/lib/i18n/dictionaries/coordinator";
@@ -21,6 +22,7 @@ function build(locale: Locale) {
     coordinator: coordinator[locale],
     personal: personal[locale],
     privacy: privacy[locale],
+    admin: admin[locale],
   });
 }
 

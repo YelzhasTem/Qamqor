@@ -28,6 +28,7 @@ export default async function StaffOrganizationPage() {
 
   return (
     <OrganizationView
+      isHead={membership.role === "head"}
       organization={{ name: organization.name, summary: organization.summary, logoUrl: organization.logoUrl }}
       totals={{
         volunteers: Number(totals?.volunteers ?? 0),
