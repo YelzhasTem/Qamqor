@@ -381,9 +381,9 @@ async function main() {
     const volunteerIds = statuses.map((_, index) => members[(offset + index) % members.length]);
     if (projectKey === "help-today") {
       // volunteer01 coordinates today's event and has an approved application
-      // in it: they take the first approved place, so the counts stay the same.
+      // in it: they take the last approved place, so the counts stay the same.
       assert(!volunteerIds.includes(volunteer01), "volunteer01 already applied to today's event");
-      volunteerIds[statuses.indexOf("approved")] = volunteer01;
+      volunteerIds[statuses.lastIndexOf("approved")] = volunteer01;
     }
     statuses.forEach((status, index) => {
       applications.push({ projectKey, volunteerId: volunteerIds[index], status, hours: project.hours });

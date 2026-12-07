@@ -24,7 +24,7 @@ const ru = {
     title: "Согласие на обработку данных",
     lines: [
       "Мы храним ваше имя, телефон, почту, фото, заявки, отметки о посещении и часы.",
-      "Организация видит ваше имя и историю в своих проектах, а телефон — только после того, как одобрит вашу заявку.",
+      "Координаторы организации видят ваше имя и историю в её проектах, координатор проекта — только заявки на свой проект. Телефон они видят только после одобрения вашей заявки.",
       "Другие волонтёры вас не видят, пока вы сами не включите публичный профиль.",
       "Аккаунт можно удалить в профиле в любой момент, вместе со всеми данными.",
     ],
@@ -39,8 +39,8 @@ const ru = {
   },
   privacyLink: "Политика конфиденциальности",
   phone: {
-    beforeApply: "После одобрения организация увидит ваш телефон.",
-    profileHint: "Телефон видят организации, которые одобрили вашу заявку.",
+    beforeApply: "После одобрения координаторы проекта и организации увидят ваш телефон.",
+    profileHint: "Телефон видят координаторы проектов и организаций, которые одобрили вашу заявку.",
     call: "Позвонить: {name}",
     label: "Телефон",
   },
@@ -118,7 +118,7 @@ const kk: Personal = {
     title: "Деректерді өңдеуге келісім",
     lines: [
       "Біз атыңызды, телефоныңызды, поштаңызды, фотоңызды, өтінімдеріңізді, қатысу белгілері мен сағаттарыңызды сақтаймыз.",
-      "Ұйым өз жобаларындағы атыңыз бен тарихыңызды көреді, ал телефоныңызды өтініміңізді мақұлдағаннан кейін ғана көреді.",
+      "Ұйым үйлестірушілері оның жобаларындағы атыңыз бен тарихыңызды көреді, жоба үйлестірушісі тек өз жобасына берілген өтінімдерді көреді. Телефоныңызды олар өтініміңіз мақұлданғаннан кейін ғана көреді.",
       "Жария профильді өзіңіз қоспайынша, басқа еріктілер сізді көрмейді.",
       "Аккаунтты профильде кез келген уақытта барлық деректерімен бірге жоюға болады.",
     ],
@@ -133,8 +133,8 @@ const kk: Personal = {
   },
   privacyLink: "Құпиялылық саясаты",
   phone: {
-    beforeApply: "Өтінім мақұлданғаннан кейін ұйым телефоныңызды көреді.",
-    profileHint: "Телефонды өтініміңізді мақұлдаған ұйымдар ғана көреді.",
+    beforeApply: "Өтінім мақұлданғаннан кейін жоба мен ұйым үйлестірушілері телефоныңызды көреді.",
+    profileHint: "Телефонды өтініміңізді мақұлдаған жобалар мен ұйымдардың үйлестірушілері ғана көреді.",
     call: "Қоңырау шалу: {name}",
     label: "Телефон",
   },
@@ -210,7 +210,7 @@ const en: Personal = {
     title: "Consent to data processing",
     lines: [
       "We store your name, phone, e-mail, photo, applications, check-ins and hours.",
-      "An organization sees your name and history in its projects, and your phone only after it approves your application.",
+      "Organization coordinators see your name and history in the organization's projects; a project coordinator sees only the applications to their project. They see your phone only after your application is approved.",
       "Other volunteers cannot see you unless you turn on a public profile yourself.",
       "You can delete your account with all its data from your profile at any time.",
     ],
@@ -225,8 +225,8 @@ const en: Personal = {
   },
   privacyLink: "Privacy policy",
   phone: {
-    beforeApply: "Once approved, the organization will see your phone number.",
-    profileHint: "Organizations that approved your application can see your phone.",
+    beforeApply: "Once approved, the coordinators of the project and of the organization will see your phone number.",
+    profileHint: "Coordinators of the projects and organizations that approved your application can see your phone.",
     call: "Call: {name}",
     label: "Phone",
   },
