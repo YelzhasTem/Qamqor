@@ -45,7 +45,7 @@ The first `db:start` downloads several container images and can take a few minut
 
 ### Browser checks
 
-`npm run test:e2e` (`scripts/e2e/e2e.cjs`) drives the volunteer flows of Part 2 and the staff flows of Part 3 in Chromium: feed, apply, approve in «Заявки», QR decode, check-in with the scanner (a fake camera that films the volunteer's QR), the `/checkin/<code>` link, manual marks, hours, a project created in the form reaching a member's feed, the organization picker, leave, certificate, admin screens and Almaty time in three languages. `scripts/e2e/shots.cjs` writes the screenshots in `docs/screenshots/part-2` and `docs/screenshots/part-3`.
+`npm run test:e2e` (`scripts/e2e/e2e.cjs`) drives the volunteer flows of Part 2 and the staff flows of Part 3 in Chromium: feed, apply, approve in «Заявки», QR decode, check-in with the scanner (a fake camera that films the volunteer's QR), the `/checkin/<code>` link, manual marks, hours, a project created in the form reaching a member's feed, the organization picker, leave, certificate, admin screens and Almaty time in three languages. `scripts/e2e/shots.cjs` and `scripts/e2e/shots-part3.cjs` write the screenshots in `docs/screenshots/part-2` and `docs/screenshots/part-3` (`ONLY=ru-390,en-390` limits the variants of the second).
 
 Playwright is not a project dependency. The scripts use a local install if there is one, otherwise the global one (`npm install -g playwright && npx playwright install chromium`):
 
