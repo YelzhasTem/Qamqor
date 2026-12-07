@@ -771,6 +771,84 @@ try {
     console.log(`  30-person event timings: approve 30 in one call ${approvalMs.toFixed(0)} ms; 30 check-ins ${checkinMs.toFixed(0)} ms (${(checkinMs / 30).toFixed(0)} ms each); confirm 30 in one call ${confirmMs.toFixed(0)} ms`);
   });
 
+  // Part 4: closed gaps from the Part 3 review ----------------------------------
+
+  const endProject = async (projectId, { status } = {}) => {
+    const start = new Date(Date.now() - 30 * 3_600_000).toISOString();
+    const end = new Date(Date.now() - 24 * 3_600_000).toISOString();
+    assert.ifError((await admin.from("projects").update({ start_date: start, end_date: end, ...(status ? { status } : {}) }).eq("id", projectId)).error);
+  };
+
+  await check("staff cannot delete any application of their organization directly", async () => {
+    const project = await staffProject(coordinator, coordinatorId, "nodelete");
+    const appId = await applyAs(p3[2], project);
+    for (const client of [coordinator, colleague.client]) {
+      const { data } = await client.from("project_applications").delete().eq("id", appId).select("id");
+      assert.equal(data?.length ?? 0, 0);
+    }
+    assert.equal((await statusOf(appId)).status, "pending");
+  });
+
+  await check("a volunteer cancels own pending or approved applications before the end, never after it", async () => {
+    const project = await staffProject(coordinator, coordinatorId, "cancel", { startsInHours: 24 });
+    const pendingApp = await applyAs(p3[3], project);
+    const approvedApp = await applyAs(p3[4], project);
+    assert.ifError((await setStatus(coordinator, [approvedApp], "approved")).error);
+    const other = await p3[4].client.from("project_applications").delete().eq("id", pendingApp).select("id");
+    assert.equal(other.data?.length ?? 0, 0, "another volunteer's application");
+    const own = await p3[3].client.from("project_applications").delete().eq("id", pendingApp).select("id");
+    assert.equal(own.data?.length, 1);
+    await endProject(project);
+    const late = await p3[4].client.from("project_applications").delete().eq("id", approvedApp).select("id");
+    assert.equal(late.data?.length ?? 0, 0, "an approved application after the end stays as a no-show");
+    assert.equal((await statusOf(approvedApp)).status, "approved");
+  });
+
+  await check("approve and reject only while the project is published and has not ended (project_not_open)", async () => {
+    const project = await staffProject(coordinator, coordinatorId, "decide", { startsInHours: 24, capacity: 10 });
+    const a = await applyAs(p3[0], project);
+    const b = await applyAs(p3[1], project);
+    await endProject(project);
+    expectError(await setStatus(coordinator, [a], "approved"), "project_not_open", "ended approve");
+    expectError(await setStatus(coordinator, [b], "rejected"), "project_not_open", "ended reject");
+    const draft = await staffProject(coordinator, coordinatorId, "decide-cancelled", { startsInHours: 24 });
+    const c = await applyAs(p3[2], draft);
+    assert.ifError((await coordinator.from("projects").update({ status: "cancelled" }).eq("id", draft)).error);
+    expectError(await setStatus(coordinator, [c], "approved"), "project_not_open", "cancelled approve");
+    assert.equal((await statusOf(a)).status, "pending");
+  });
+
+  await check("the manual mark and its undo work on a completed project from the start day, never before it", async () => {
+    const project = await staffProject(coordinator, coordinatorId, "late-mark", { startsInHours: -2 });
+    const appId = await applyAs(p3[5], project);
+    assert.ifError((await setStatus(coordinator, [appId], "approved")).error);
+    await endProject(project, { status: "completed" });
+    assert.ifError((await setStatus(coordinator, [appId], "attended")).error);
+    assert.equal((await statusOf(appId)).status, "attended");
+    assert.ifError((await setStatus(coordinator, [appId], "approved")).error);
+    assert.equal((await statusOf(appId)).status, "approved");
+    const future = await staffProject(coordinator, coordinatorId, "early-mark", { startsInHours: 72 });
+    const early = await applyAs(p3[5], future);
+    assert.ifError((await setStatus(coordinator, [early], "approved")).error);
+    expectError(await setStatus(coordinator, [early], "attended"), "checkin_too_early", "before the start day");
+  });
+
+  await check("project covers: staff upload; a coordinator profile without a membership cannot", async () => {
+    const png = new Blob([Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])], { type: "image/png" });
+    const ok = await coordinator.storage.from("project-covers").upload(`${coordinatorId}/cover-${suffix}.png`, png, { contentType: "image/png" });
+    assert.ifError(ok.error);
+    const loner = await extraVolunteer("cover-loner");
+    assert.ifError((await admin.from("profiles").update({ role: "coordinator" }).eq("id", loner.id)).error);
+    const refused = await loner.client.storage.from("project-covers").upload(`${loner.id}/cover-${suffix}.png`, png, { contentType: "image/png" });
+    assert(refused.error, "a coordinator profile without staff membership must not upload covers");
+    await admin.storage.from("project-covers").remove([`${coordinatorId}/cover-${suffix}.png`]);
+  });
+
+  await check("is_coordinator() no longer exists", async () => {
+    const { error } = await coordinator.rpc("is_coordinator", {});
+    assert(error, "is_coordinator must be gone");
+  });
+
   for (const name of results) console.log(`  ok  ${name}`);
   console.log(`Organization access checks passed (${results.length}).`);
 } finally {

@@ -255,9 +255,9 @@ isOneToOne: true
                   ]
                 },"projects": {
                   Row: {
-                    "address": string | null,"benefits": (string)[],"category": string,"city": string,"coordinator_id": string,"cover_url": string | null,"created_at": string,"description": string,"end_date": string,"format": Database["public"]['Enums']["project_format"],"id": string,"organization_id": string | null,"required_volunteers": number,"requirements": string | null,"start_date": string,"status": Database["public"]['Enums']["project_status"],"title": string,"updated_at": string,"volunteer_hours": number,"assert_checkin_open": undefined | null
+                    "address": string | null,"benefits": (string)[],"category": string,"city": string,"coordinator_id": string,"cover_url": string | null,"created_at": string,"description": string,"end_date": string,"format": Database["public"]['Enums']["project_format"],"id": string,"organization_id": string | null,"required_volunteers": number,"requirements": string | null,"start_date": string,"status": Database["public"]['Enums']["project_status"],"title": string,"updated_at": string,"volunteer_hours": number,"assert_checkin_open": undefined | null,"assert_mark_open": undefined | null
                   }
-                  ComputedFields: "assert_checkin_open"
+                  ComputedFields: "assert_checkin_open" | "assert_mark_open"
                   Insert: {
                     "address"?: string | null,"benefits"?: (string)[],"category": string,"city": string,"coordinator_id": string,"cover_url"?: string | null,"created_at"?: string,"description": string,"end_date": string,"format"?: Database["public"]['Enums']["project_format"],"id"?: string,"organization_id"?: string | null,"required_volunteers"?: number,"requirements"?: string | null,"start_date": string,"status"?: Database["public"]['Enums']["project_status"],"title": string,"updated_at"?: string,"volunteer_hours"?: number
                   }
@@ -505,6 +505,9 @@ isOneToOne: false
 "assert_checkin_open":
 { Args: { "project_row": Omit<Database["public"]['Tables']["projects"]['Row'], Database["public"]['Tables']["projects"]['ComputedFields']> }; Returns: undefined
                            },
+"assert_mark_open":
+{ Args: { "project_row": Omit<Database["public"]['Tables']["projects"]['Row'], Database["public"]['Tables']["projects"]['ComputedFields']> }; Returns: undefined
+                           },
 "check_in":
 { Args: { "code": string }; Returns: Database["public"]['CompositeTypes']["checkin_result"]
                           SetofOptions: {
@@ -556,11 +559,14 @@ isOneToOne: false
 "is_admin":
 { Args: { "user_id"?: string }; Returns: boolean
                            },
-"is_coordinator":
-{ Args: { "user_id"?: string }; Returns: boolean
-                           },
 "is_org_staff":
 { Args: { "target_org": string,"target_user"?: string }; Returns: boolean
+                           },
+"is_staff_anywhere":
+{ Args: { "target_user"?: string }; Returns: boolean
+                           },
+"is_volunteer_account":
+{ Args: { "target_user"?: string }; Returns: boolean
                            },
 "join_organization":
 { Args: { "target": string }; Returns: {
@@ -607,6 +613,9 @@ isOneToOne: false
                            },
 "project_has_capacity":
 { Args: { "target_project_id": string }; Returns: boolean
+                           },
+"project_not_ended":
+{ Args: { "target_project": string }; Returns: boolean
                            },
 "set_application_status":
 { Args: { "application_ids": (string)[],"new_status": Database["public"]['Enums']["application_status"] }; Returns: number

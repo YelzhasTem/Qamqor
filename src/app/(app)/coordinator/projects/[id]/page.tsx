@@ -33,8 +33,8 @@ export default async function StaffProjectPage({ params, searchParams }: { param
       own: row.volunteer.id === profile.id,
     }));
   const total = project.counts.pending + project.counts.approved + project.counts.attended + project.counts.completed + project.counts.rejected;
-  // Mirrors public.assert_checkin_open: published and the Almaty start day has come.
-  const checkinOpen = project.status === "published" && almatyDayKey(project.start_date) <= almatyDayKey(new Date());
+  // Mirrors public.assert_mark_open: published or completed, and the Almaty start day has come.
+  const checkinOpen = (project.status === "published" || project.status === "completed") && almatyDayKey(project.start_date) <= almatyDayKey(new Date());
 
   return (
     <ProjectStaffView
