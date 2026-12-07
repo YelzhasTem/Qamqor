@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.admin.users.title };
 }
 
-/** Every account with its e-mail, role, organization and team role (read-only). */
+/** Every account with its e-mail, role, organization and coordinator roles (read-only). */
 export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   await requireRole("admin");
   const { t } = await getServerDictionary();
@@ -31,7 +31,8 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
     avatarUrl: row.avatar_url,
     role: row.role,
     organization: row.organization_name,
-    teamRole: row.org_role === "head" || row.org_role === "coordinator" ? row.org_role : null,
+    teamRole: row.org_role === "head" ? ("head" as const) : null,
+    coordinatedProjects: Number(row.coordinated_projects ?? 0),
     createdAt: row.created_at,
   }));
   const shown = needle ? users.filter((user) => [user.name, user.email].some((value) => value.toLocaleLowerCase().includes(needle))) : users;

@@ -11,12 +11,13 @@ import { OrganizationAvatar } from "@/components/organizations/organization-avat
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { signOutAction } from "@/lib/actions/auth";
 import { plural } from "@/lib/i18n/format";
+import type { StaffRole } from "@/lib/auth";
 import { cn, initials } from "@/lib/utils";
 
 export type StaffNavProps = {
   pendingCount: number;
   organization: { name: string; logoUrl: string | null };
-  role: "coordinator" | "head";
+  role: StaffRole;
   person: { name: string; avatarUrl: string | null };
 };
 

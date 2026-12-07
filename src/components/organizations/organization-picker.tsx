@@ -175,7 +175,7 @@ export function OrganizationPicker({
               {visible.map((organization) => {
                 const role = memberships[organization.id];
                 const joined = Boolean(role);
-                const isStaff = role === "coordinator" || role === "head";
+                const isStaff = role === "head";
                 const busy = Boolean(pending[organization.id]);
                 return (
                   <li key={organization.id} className="flex min-w-0 items-center gap-3 rounded-row border border-hairline bg-surface p-3.5">
@@ -183,7 +183,7 @@ export function OrganizationPicker({
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 text-[15px] font-bold leading-5">{organization.name}</p>
                       <p className="mt-0.5 truncate text-sm text-ink-secondary">
-                        {isStaff ? copy.staffRole[role] : organization.category ? translateValue(organization.category, t.common.categories) : organization.summary}
+                        {isStaff ? copy.staffRole.head : organization.category ? translateValue(organization.category, t.common.categories) : organization.summary}
                       </p>
                     </div>
                     <button

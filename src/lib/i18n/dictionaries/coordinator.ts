@@ -1,6 +1,7 @@
 import type { DictionaryShape } from "@/lib/i18n/types";
 
-// Screens of the staff app (coordinators and heads of an organization): the
+// Screens of the staff app (organization coordinators; several of them are
+// also opened by project coordinators, see roles.ts): the
 // shell, today, applications, scanner and check-in link, project page, project
 // list and form, volunteers, organization, and the translated messages for
 // the database error codes of Part 3. Russian is the source language.
@@ -20,11 +21,11 @@ const ru = {
     organization: "Организация",
     profile: "Профиль",
     signOut: "Выйти",
-    role: { coordinator: "координатор", head: "руководитель" },
+    role: { head: "координатор организации" },
   },
   noOrganization: {
     title: "Вас ещё не добавили в организацию",
-    text: "Напишите администратору платформы — он добавит вас в команду организации.",
+    text: "Напишите администратору платформы — он назначит вас координатором организации.",
     signOut: "Выйти из аккаунта",
   },
   common: {
@@ -115,7 +116,7 @@ const ru = {
     tooEarly: "Событие ещё не началось",
     tooEarlyDate: "Событие начнётся {date}",
     closed: "Событие завершено или отменено",
-    notFound: "Код не найден или относится к другой организации",
+    notFound: "Код не найден или относится к другому проекту",
     failed: "Не удалось отметить. Попробуйте ещё раз.",
     tapToContinue: "Нажмите, чтобы продолжить",
   },
@@ -172,7 +173,7 @@ const ru = {
     actions: "Действия с проектом",
     confirmOne: "Подтвердить",
     confirmOneLabel: "Подтвердить часы: {name}",
-    staffBar: "Вы в команде организации этого проекта",
+    staffBar: "Вы координатор организации этого проекта",
   },
   projects: {
     title: "Проекты",
@@ -269,7 +270,7 @@ const ru = {
     hours: "Подтверждённых часов",
     team: "Команда",
     contactAdmin: "Чтобы изменить данные организации, напишите администратору платформы.",
-    roles: { coordinator: "Координатор", head: "Руководитель" },
+    roles: { head: "Координатор организации" },
   },
   more: {
     title: "Ещё",
@@ -318,11 +319,11 @@ const kk: CoordinatorCopy = {
     organization: "Ұйым",
     profile: "Профиль",
     signOut: "Шығу",
-    role: { coordinator: "үйлестіруші", head: "басшы" },
+    role: { head: "ұйым үйлестірушісі" },
   },
   noOrganization: {
     title: "Сізді әлі ұйымға қоспады",
-    text: "Платформа әкімшісіне жазыңыз — ол сізді ұйым командасына қосады.",
+    text: "Платформа әкімшісіне жазыңыз — ол сізді ұйым үйлестірушісі етіп тағайындайды.",
     signOut: "Аккаунттан шығу",
   },
   common: {
@@ -413,7 +414,7 @@ const kk: CoordinatorCopy = {
     tooEarly: "Іс-шара әлі басталған жоқ",
     tooEarlyDate: "Іс-шара {date} басталады",
     closed: "Іс-шара аяқталды немесе тоқтатылды",
-    notFound: "Код табылмады немесе басқа ұйымға тиесілі",
+    notFound: "Код табылмады немесе басқа жобаға тиесілі",
     failed: "Белгілеу мүмкін болмады. Қайталап көріңіз.",
     tapToContinue: "Жалғастыру үшін басыңыз",
   },
@@ -470,7 +471,7 @@ const kk: CoordinatorCopy = {
     actions: "Жобамен әрекеттер",
     confirmOne: "Растау",
     confirmOneLabel: "Сағаттарды растау: {name}",
-    staffBar: "Сіз осы жоба ұйымының командасындасыз",
+    staffBar: "Сіз осы жоба ұйымының үйлестірушісісіз",
   },
   projects: {
     title: "Жобалар",
@@ -567,7 +568,7 @@ const kk: CoordinatorCopy = {
     hours: "Расталған сағат",
     team: "Команда",
     contactAdmin: "Ұйым деректерін өзгерту үшін платформа әкімшісіне жазыңыз.",
-    roles: { coordinator: "Үйлестіруші", head: "Басшы" },
+    roles: { head: "Ұйым үйлестірушісі" },
   },
   more: {
     title: "Тағы",
@@ -614,11 +615,11 @@ const en: CoordinatorCopy = {
     organization: "Organization",
     profile: "Profile",
     signOut: "Sign out",
-    role: { coordinator: "coordinator", head: "head" },
+    role: { head: "organization coordinator" },
   },
   noOrganization: {
     title: "You have not been added to an organization yet",
-    text: "Write to the platform administrator: they will add you to the organization's team.",
+    text: "Write to the platform administrator: they will appoint you organization coordinator.",
     signOut: "Sign out",
   },
   common: {
@@ -709,7 +710,7 @@ const en: CoordinatorCopy = {
     tooEarly: "The event has not started yet",
     tooEarlyDate: "The event starts on {date}",
     closed: "The event is over or cancelled",
-    notFound: "Code not found or it belongs to another organization",
+    notFound: "Code not found or it belongs to another project",
     failed: "Could not check in. Please try again.",
     tapToContinue: "Tap to continue",
   },
@@ -766,7 +767,7 @@ const en: CoordinatorCopy = {
     actions: "Project actions",
     confirmOne: "Confirm",
     confirmOneLabel: "Confirm hours: {name}",
-    staffBar: "You are on the team of this project's organization",
+    staffBar: "You are a coordinator of this project's organization",
   },
   projects: {
     title: "Projects",
@@ -863,7 +864,7 @@ const en: CoordinatorCopy = {
     hours: "Confirmed hours",
     team: "Team",
     contactAdmin: "To change the organization's details, write to the platform admin.",
-    roles: { coordinator: "Coordinator", head: "Head" },
+    roles: { head: "Organization coordinator" },
   },
   more: {
     title: "More",

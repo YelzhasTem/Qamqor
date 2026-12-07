@@ -3,10 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Ban, Phone, CalendarDays, CheckCircle2, ClipboardList, ExternalLink, Laptop, Loader2, MapPin, MoreHorizontal, Pencil, Send, Trash2, UserCheck } from "lucide-react";
+import { ArrowLeft, Ban, Phone, CalendarDays, CheckCircle2, ClipboardList, ExternalLink, Laptop, Loader2, MapPin, MoreHorizontal, Pencil, ScanLine, Send, Trash2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { PersonAvatar, useHoursFormat } from "@/components/coordinator/person";
+import { ProjectCoordinatorsBlock, type ProjectCoordinator } from "@/components/coordinator/project-coordinators-block";
 import { ConfirmSheet } from "@/components/shared/confirm-sheet";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -59,11 +60,29 @@ export type StaffParticipant = {
 
 type Tab = "participants" | "hours";
 type ProjectAction = "publish" | "complete" | "cancel" | "delete";
+/** How the viewer manages the project (public.project_access). */
+export type ProjectAccess = "organization" | "project";
 
-export function ProjectStaffView({ project, participants, isHead, initialTab }: { project: StaffProjectView; participants: StaffParticipant[]; isHead: boolean; initialTab: Tab }) {
+export function ProjectStaffView({
+  project,
+  participants,
+  coordinators,
+  access,
+  viewerId,
+  initialTab,
+}: {
+  project: StaffProjectView;
+  participants: StaffParticipant[];
+  coordinators: ProjectCoordinator[];
+  /** An organization coordinator does everything; a project coordinator a part of it. */
+  access: ProjectAccess;
+  viewerId: string;
+  initialTab: Tab;
+}) {
   const { locale, t } = useLanguage();
   const copy = t.coordinator.project;
   const [tab, setTab] = useState<Tab>(initialTab);
+  const byOrganization = access === "organization";
 
   function changeTab(next: string) {
     const value: Tab = next === "hours" ? "hours" : "participants";
@@ -81,8 +100,8 @@ export function ProjectStaffView({ project, participants, isHead, initialTab }: 
 
   return (
     <div>
-      <Link href="/coordinator/projects" className="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-semibold text-ink-secondary hover:text-ink">
-        <ArrowLeft aria-hidden="true" className="size-4" />{copy.back}
+      <Link href={byOrganization ? "/coordinator/projects" : "/coordinating"} className="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-semibold text-ink-secondary hover:text-ink">
+        <ArrowLeft aria-hidden="true" className="size-4" />{byOrganization ? copy.back : t.roles.coordinating.back}
       </Link>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -97,7 +116,9 @@ export function ProjectStaffView({ project, participants, isHead, initialTab }: 
         </li>
       </ul>
 
-      <ProjectActions project={project} />
+      {byOrganization ? <ProjectActions project={project} /> : <CoordinatorActions project={project} />}
+
+      <ProjectCoordinatorsBlock projectId={project.id} coordinators={coordinators} canManage={byOrganization} viewerId={viewerId} />
 
       <Tabs value={tab} onValueChange={changeTab} className="mt-6">
         <TabsList aria-label={copy.tabsLabel} className="grid w-full grid-cols-2 sm:inline-grid sm:w-auto">
@@ -108,9 +129,34 @@ export function ProjectStaffView({ project, participants, isHead, initialTab }: 
           <ParticipantsTab project={project} participants={participants} />
         </TabsContent>
         <TabsContent value="hours">
-          <HoursTab project={project} participants={participants} isHead={isHead} />
+          <HoursTab project={project} participants={participants} isHead={byOrganization} />
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+/** What a project coordinator may do: no publishing, completing, cancelling or deleting. */
+function CoordinatorActions({ project }: { project: StaffProjectView }) {
+  const { t } = useLanguage();
+  const copy = t.coordinator.project;
+  return (
+    <div className="mt-5 flex flex-wrap gap-2">
+      <Button asChild variant={project.pending ? "default" : "secondary"}>
+        <Link href={`/coordinator/applications?project=${project.id}`}>
+          <ClipboardList />
+          {project.pending ? fill(copy.applicationsCount, { count: project.pending }) : copy.applications}
+        </Link>
+      </Button>
+      <Button asChild variant="secondary">
+        <Link href={`/coordinator/projects/${project.id}/edit`}><Pencil />{copy.edit}</Link>
+      </Button>
+      <Button asChild variant="secondary">
+        <Link href="/coordinator/scan"><ScanLine />{t.roles.coordinating.scan}</Link>
+      </Button>
+      <Button asChild variant="secondary">
+        <Link href={`/projects/${project.id}`}><ExternalLink />{copy.publicPage}</Link>
+      </Button>
     </div>
   );
 }

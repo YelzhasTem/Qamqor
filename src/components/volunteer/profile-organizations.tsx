@@ -56,7 +56,7 @@ export function ProfileOrganizations({ organizations }: { organizations: Profile
                 <OrganizationAvatar name={organization.name} logoUrl={organization.logoUrl} />
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 font-bold leading-snug">{organization.name}</p>
-                  {staff ? <p className="text-sm text-ink-secondary">{t.organizations.staffRole[organization.role as "coordinator" | "head"]}</p> : null}
+                  {staff ? <p className="text-sm text-ink-secondary">{t.organizations.staffRole.head}</p> : null}
                 </div>
                 {!staff ? (
                   <Button variant="secondary" size="sm" onClick={() => setLeaving(organization)} aria-label={fill(copy.leaveLabel, { name: organization.name })}>

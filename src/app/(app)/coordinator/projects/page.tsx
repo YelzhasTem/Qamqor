@@ -2,17 +2,18 @@ import type { Metadata } from "next";
 import { ProjectsListView } from "@/components/coordinator/projects-list-view";
 import { requireStaff } from "@/lib/auth";
 import { getServerDictionary } from "@/lib/i18n/server";
-import { getOrganizationProjects } from "@/lib/queries/staff";
+import { getOrganizationProjects, getProjectCoordinators } from "@/lib/queries/staff";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerDictionary();
   return { title: t.coordinator.projects.title };
 }
 
-/** Every project of the staff member's organization, in three groups. */
+/** Every project of the organization coordinator's organization, in three groups. */
 export default async function StaffProjectsPage() {
   const { membership } = await requireStaff();
   const projects = await getOrganizationProjects(membership.organization.id);
+  const coordinators = await getProjectCoordinators(projects.map((project) => project.id));
   const now = Date.now();
   const toItem = (project: (typeof projects)[number]) => ({
     id: project.id,
@@ -23,6 +24,7 @@ export default async function StaffProjectsPage() {
     pending: project.counts.pending,
     taken: project.taken,
     capacity: project.required_volunteers,
+    coordinators: (coordinators.get(project.id) ?? []).map((person) => person.name),
   });
   const upcoming = projects.filter((project) => project.status === "published" && new Date(project.end_date).getTime() > now);
   const drafts = projects.filter((project) => project.status === "draft");

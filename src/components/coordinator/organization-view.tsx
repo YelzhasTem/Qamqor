@@ -58,6 +58,7 @@ export function OrganizationView({
           </li>
         ))}
       </ul>
+      <p className="mt-3 max-w-2xl text-[15px] leading-6 text-ink-secondary">{t.roles.team.note}</p>
 
       <p className="mt-6 flex items-start gap-3 rounded-row bg-inset p-4 text-[15px] leading-6">
         <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0" />{copy.contactAdmin}

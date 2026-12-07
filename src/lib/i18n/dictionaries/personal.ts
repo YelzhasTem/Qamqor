@@ -72,7 +72,7 @@ const ru = {
     reasonValue: "Причина: {reason}",
     showReason: "Показать причину исправления",
     hideReason: "Скрыть причину",
-    note: "После подтверждения волонтёр получает часы и сертификат. Исправить подтверждённые часы может руководитель.",
+    note: "После подтверждения волонтёр получает часы и сертификат. Исправить подтверждённые часы может только координатор организации.",
     byOrganization: "Исправлено организацией",
   },
   hiddenOrganization: {
@@ -90,7 +90,7 @@ const ru = {
   errors: {
     consent_required: "Чтобы продолжить, нужно согласие.",
     staff_cannot_delete_account: "Чтобы удалить аккаунт, попросите сначала убрать вас из команды организации.",
-    not_head: "Это может сделать только руководитель организации.",
+    not_head: "Это может сделать только координатор организации.",
     reason_too_short: "Напишите причину, не короче 5 символов.",
     hours_not_confirmed: "Исправить можно только подтверждённые часы.",
   },
@@ -166,7 +166,7 @@ const kk: Personal = {
     reasonValue: "Себебі: {reason}",
     showReason: "Түзету себебін көрсету",
     hideReason: "Себебін жасыру",
-    note: "Расталғаннан кейін ерікті сағат пен сертификат алады. Расталған сағатты тек жетекші түзете алады.",
+    note: "Расталғаннан кейін ерікті сағат пен сертификат алады. Расталған сағатты тек ұйым үйлестірушісі түзете алады.",
     byOrganization: "Ұйым түзеткен",
   },
   hiddenOrganization: {
@@ -184,7 +184,7 @@ const kk: Personal = {
   errors: {
     consent_required: "Жалғастыру үшін келісім қажет.",
     staff_cannot_delete_account: "Аккаунтты жою үшін алдымен сізді ұйым командасынан шығаруды сұраңыз.",
-    not_head: "Мұны тек ұйым жетекшісі жасай алады.",
+    not_head: "Мұны тек ұйым үйлестірушісі жасай алады.",
     reason_too_short: "Себебін жазыңыз, кемінде 5 таңба.",
     hours_not_confirmed: "Тек расталған сағатты түзетуге болады.",
   },
@@ -258,7 +258,7 @@ const en: Personal = {
     reasonValue: "Reason: {reason}",
     showReason: "Show the reason for the correction",
     hideReason: "Hide the reason",
-    note: "Once confirmed, the volunteer gets the hours and a certificate. Only the head can correct confirmed hours.",
+    note: "Once confirmed, the volunteer gets the hours and a certificate. Only an organization coordinator can correct confirmed hours.",
     byOrganization: "Corrected by the organization",
   },
   hiddenOrganization: {
@@ -276,7 +276,7 @@ const en: Personal = {
   errors: {
     consent_required: "You need to agree to continue.",
     staff_cannot_delete_account: "To delete your account, first ask to be removed from your organization's team.",
-    not_head: "Only the head of the organization can do this.",
+    not_head: "Only an organization coordinator can do this.",
     reason_too_short: "Write a reason of at least 5 characters.",
     hours_not_confirmed: "Only confirmed hours can be corrected.",
   },

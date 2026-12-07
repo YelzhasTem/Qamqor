@@ -16,9 +16,13 @@ import { formatDate } from "@/lib/datetime";
 import { errorText } from "@/lib/errors";
 import { fill } from "@/lib/i18n/format";
 
-export type TeamMember = { id: string; name: string; email: string; role: "head" | "coordinator"; joinedAt: string };
+export type TeamMember = { id: string; name: string; email: string; joinedAt: string };
 
-/** The admin's «Команда» block: the team with e-mails, «Убрать из команды», and «Назначить в команду». */
+/**
+ * The admin's «Команда» block: the organization coordinators with e-mails,
+ * «Убрать из команды», and «Назначить координатора организации». Project
+ * coordinators are assigned by the organization coordinators themselves.
+ */
 export function TeamBlock({ organizationId, team }: { organizationId: string; team: TeamMember[] }) {
   const router = useRouter();
   const { locale, t } = useLanguage();
@@ -72,7 +76,7 @@ export function TeamBlock({ organizationId, team }: { organizationId: string; te
               <span className="min-w-0 flex-1 basis-48">
                 <span className="block truncate font-bold">{member.name}</span>
                 <span className="block truncate text-sm text-ink-secondary">{member.email}</span>
-                <span className="block text-sm text-ink-secondary">{t.admin.roles[member.role]} · {fill(copy.joined, { date: formatDate(member.joinedAt, locale, "full") })}</span>
+                <span className="block text-sm text-ink-secondary">{t.admin.roles.head} · {fill(copy.joined, { date: formatDate(member.joinedAt, locale, "full") })}</span>
               </span>
               <Button variant="secondary" size="sm" onClick={() => setRemoving(member)} disabled={busy} aria-label={fill(copy.removeLabel, { name: member.name })}>
                 <UserMinus />{copy.remove}

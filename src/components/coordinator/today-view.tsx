@@ -14,6 +14,7 @@ import { setApplicationStatusAction } from "@/lib/actions/applications";
 import { formatDate, formatTimeRange } from "@/lib/datetime";
 import { errorText } from "@/lib/errors";
 import { fill, plural } from "@/lib/i18n/format";
+import type { StaffRole } from "@/lib/auth";
 
 export type TodayEvent = { id: string; title: string; startDate: string; endDate: string; address: string | null; attended: number; expected: number };
 export type TodayHoursProject = { id: string; title: string; startDate: string; participants: number };
@@ -31,7 +32,7 @@ export function TodayView({
   hoursProjects,
 }: {
   organization: { name: string; logoUrl: string | null };
-  role: "coordinator" | "head";
+  role: StaffRole;
   now: string;
   hasProjects: boolean;
   events: TodayEvent[];

@@ -4,7 +4,7 @@ import { ProjectStaffView } from "@/components/coordinator/project-staff-view";
 import { requireStaff } from "@/lib/auth";
 import { almatyDayKey } from "@/lib/datetime";
 import { getServerDictionary } from "@/lib/i18n/server";
-import { getProjectApplications, getProjectPhones, getStaffProject } from "@/lib/queries/staff";
+import { getProjectApplications, getProjectCoordinators, getProjectPhones, getStaffProject } from "@/lib/queries/staff";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerDictionary();
@@ -19,7 +19,11 @@ export default async function StaffProjectPage({ params, searchParams }: { param
   const project = await getStaffProject(id, membership.organization.id);
   if (!project) notFound();
 
-  const [applications, phones] = await Promise.all([getProjectApplications(project.id), getProjectPhones(project.id)]);
+  const [applications, phones, coordinators] = await Promise.all([
+    getProjectApplications(project.id),
+    getProjectPhones(project.id),
+    getProjectCoordinators([project.id]),
+  ]);
   const participants = applications
     .filter((row) => row.status === "approved" || row.status === "attended" || row.status === "completed")
     .sort((a, b) => a.volunteer.name.localeCompare(b.volunteer.name))
@@ -57,7 +61,9 @@ export default async function StaffProjectPage({ params, searchParams }: { param
         checkinOpen,
       }}
       participants={participants}
-      isHead={membership.role === "head"}
+      coordinators={coordinators.get(project.id) ?? []}
+      access="organization"
+      viewerId={profile.id}
       initialTab={tab === "hours" ? "hours" : "participants"}
     />
   );

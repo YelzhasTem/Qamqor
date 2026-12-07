@@ -20,7 +20,10 @@ export type AdminUser = {
   avatarUrl: string | null;
   role: "volunteer" | "coordinator" | "admin";
   organization: string | null;
-  teamRole: "head" | "coordinator" | null;
+  /** Organization coordinator of `organization`. */
+  teamRole: "head" | null;
+  /** Projects this volunteer coordinates (public.project_coordinators). */
+  coordinatedProjects: number;
   createdAt: string;
 };
 
@@ -48,6 +51,12 @@ export function UsersList({ users }: { users: AdminUser[] }) {
   const organizationOf = (user: AdminUser) => user.organization && user.teamRole
     ? fill(copy.teamRole, { organization: user.organization, role: t.admin.roles[user.teamRole] })
     : copy.noOrganization;
+  const roleOf = (user: AdminUser) => (
+    <>
+      {copy.roles[user.role]}
+      {user.coordinatedProjects > 0 ? <span className="block text-sm text-ink-secondary">{fill(copy.coordinates, { count: user.coordinatedProjects })}</span> : null}
+    </>
+  );
   const action = (user: AdminUser) => user.role === "volunteer" && !user.teamRole ? (
     <Button variant="secondary" size="sm" onClick={() => setDeleting(user)} aria-label={fill(copy.deleteLabel, { name: user.name })}>
       <Trash2 />{copy.delete}
@@ -78,7 +87,7 @@ export function UsersList({ users }: { users: AdminUser[] }) {
                   </span>
                 </th>
                 <td className="p-3 break-all text-ink-secondary">{user.email}</td>
-                <td className="p-3">{copy.roles[user.role]}</td>
+                <td className="p-3">{roleOf(user)}</td>
                 <td className="p-3 text-ink-secondary">{organizationOf(user)}</td>
                 <td className="p-3 whitespace-nowrap text-ink-secondary">{formatDate(user.createdAt, locale, "full")}</td>
                 <td className="p-3 text-right">{action(user)}</td>
@@ -99,7 +108,7 @@ export function UsersList({ users }: { users: AdminUser[] }) {
               </div>
             </div>
             <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-              <dt className="text-ink-secondary">{copy.columns.role}</dt><dd>{copy.roles[user.role]}</dd>
+              <dt className="text-ink-secondary">{copy.columns.role}</dt><dd>{roleOf(user)}</dd>
               <dt className="text-ink-secondary">{copy.columns.organization}</dt><dd className="min-w-0 break-words">{organizationOf(user)}</dd>
               <dt className="text-ink-secondary">{copy.columns.signedUp}</dt><dd>{formatDate(user.createdAt, locale, "full")}</dd>
             </dl>
