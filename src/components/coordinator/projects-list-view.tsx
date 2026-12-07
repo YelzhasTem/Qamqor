@@ -52,7 +52,7 @@ export function ProjectsListView({ groups }: { groups: { key: GroupKey; items: P
               <p className="mt-3 rounded-card border border-hairline bg-surface p-5 text-[15px] text-ink-secondary">{copy.emptyGroup}</p>
             ) : (
               <>
-                <ul className="mt-3 grid gap-2 lg:hidden">
+                <ul className="mt-3 grid grid-cols-1 gap-2 lg:hidden">
                   {group.items.map((item) => (
                     <li key={item.id}>
                       <Link href={`/coordinator/projects/${item.id}`} className="flex items-center gap-3 rounded-card border border-hairline bg-surface p-4 transition-colors hover:bg-page">

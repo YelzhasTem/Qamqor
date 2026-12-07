@@ -42,7 +42,7 @@ export function VolunteersView({ search, pages, total, rows }: { search: string;
           : <EmptyState className="mt-6" icon={UsersRound} title={copy.empty} />
       ) : (
         <>
-          <ul className="mt-4 grid gap-2 lg:hidden">
+          <ul className="mt-4 grid grid-cols-1 gap-2 lg:hidden">
             {rows.map((row) => (
               <li key={row.id}>
                 <Link href={`/coordinator/volunteers/${row.id}`} className="flex min-h-16 items-center gap-3 rounded-row border border-hairline bg-surface p-3 transition-colors hover:bg-page">

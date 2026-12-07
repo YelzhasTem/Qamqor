@@ -125,7 +125,7 @@ export function ApplicationsView({
 
       <Sheet open={pickerOpen} onOpenChange={setPickerOpen}>
         <SheetContent side="bottom" title={copy.projectPickerTitle} showTitle>
-          <ul className="mt-4 grid gap-2">
+          <ul className="mt-4 grid grid-cols-1 gap-2">
             {projects.map((item) => (
               <li key={item.id}>
                 <Link
@@ -174,7 +174,7 @@ export function ApplicationsView({
           <p className="rounded-card border border-hairline bg-surface p-6 text-center text-[15px] text-ink-secondary">{copy.empty}</p>
         ) : (
           <>
-            <ul className="grid gap-2 lg:hidden">
+            <ul className="grid grid-cols-1 gap-2 lg:hidden">
               {rows.map((row) => {
                 const canSelect = selectable.some((item) => item.id === row.id);
                 const checked = selected.includes(row.id);

@@ -44,9 +44,9 @@ export function OrganizationView({
       </dl>
 
       <h2 className="mt-8 text-lg font-extrabold">{copy.team}</h2>
-      <ul className="mt-3 grid gap-2 lg:grid-cols-2">
+      <ul className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
         {team.map((person) => (
-          <li key={person.id} className="flex min-h-16 items-center gap-3 rounded-row border border-hairline bg-surface p-3">
+          <li key={person.id} className="min-w-0 flex min-h-16 items-center gap-3 rounded-row border border-hairline bg-surface p-3">
             <PersonAvatar name={person.name} avatarUrl={person.avatarUrl} />
             <span className="min-w-0">
               <span className="block truncate font-bold">{person.name}</span>

@@ -43,6 +43,8 @@ const ru = {
     search: "Поиск по имени",
     nobodyFound: "Никого не нашли",
     showMore: "Показать ещё",
+    notFoundTitle: "Страница не найдена",
+    notFoundText: "Возможно, она относится к другой организации или была удалена.",
   },
   today: {
     title: "Сегодня, {date}",
@@ -340,6 +342,8 @@ const kk: CoordinatorCopy = {
     search: "Аты бойынша іздеу",
     nobodyFound: "Ешкім табылмады",
     showMore: "Тағы көрсету",
+    notFoundTitle: "Бет табылмады",
+    notFoundText: "Ол басқа ұйымға тиесілі немесе жойылған болуы мүмкін.",
   },
   today: {
     title: "Бүгін, {date}",
@@ -635,6 +639,8 @@ const en: CoordinatorCopy = {
     search: "Search by name",
     nobodyFound: "Nobody found",
     showMore: "Show more",
+    notFoundTitle: "Page not found",
+    notFoundText: "It may belong to another organization or have been deleted.",
   },
   today: {
     title: "Today, {date}",

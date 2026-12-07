@@ -82,9 +82,9 @@ export function ProjectStaffView({ project, participants, initialTab }: { projec
         <StatusBadge kind="project" status={project.status} />
       </div>
       <h1 className="mt-2 text-[26px] leading-tight font-extrabold tracking-tight text-balance sm:text-[32px]">{project.title}</h1>
-      <ul className="mt-3 grid gap-1.5 text-[15px] text-ink-secondary">
-        <li className="flex items-start gap-2"><CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{formatEventWhen(project.startDate, project.endDate, locale)}</li>
-        <li className="flex items-start gap-2">
+      <ul className="mt-3 grid grid-cols-1 gap-1.5 text-[15px] text-ink-secondary">
+        <li className="min-w-0 flex items-start gap-2"><CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{formatEventWhen(project.startDate, project.endDate, locale)}</li>
+        <li className="min-w-0 flex items-start gap-2">
           {project.format === "online" ? <Laptop aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> : <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
           <span className="min-w-0">{place}</span>
         </li>
@@ -165,7 +165,7 @@ function ProjectActions({ project }: { project: StaffProjectView }) {
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="bottom" title={copy.actions} showTitle>
-          <ul className="mt-4 grid gap-2">
+          <ul className="mt-4 grid grid-cols-1 gap-2">
             <li>
               <Link href={`/projects/${project.id}`} className="flex min-h-13 items-center gap-3 rounded-row border border-hairline px-4 font-semibold hover:bg-page">
                 <ExternalLink aria-hidden="true" className="size-5" />{copy.publicPage}
@@ -247,11 +247,11 @@ function ParticipantsTab({ project, participants }: { project: StaffProjectView;
         </div>
       </div>
 
-      <ul className="mt-3 grid gap-2 lg:grid-cols-2">
+      <ul className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
         {participants.map((row) => {
           const checkedIn = row.status === "attended" || row.status === "completed";
           return (
-            <li key={row.id} className="flex min-h-16 items-center gap-3 rounded-row border border-hairline bg-surface p-3">
+            <li key={row.id} className="min-w-0 flex min-h-16 items-center gap-3 rounded-row border border-hairline bg-surface p-3">
               <PersonAvatar name={row.name} avatarUrl={row.avatarUrl} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-bold">{row.name}</span>
@@ -347,12 +347,12 @@ function HoursTab({ project, participants }: { project: StaffProjectView; partic
     <div className={cn(toConfirm.length > 0 && "pb-24 lg:pb-0")}>
       <p className="text-[15px] leading-6 text-ink-secondary">{copy.hoursNote}</p>
 
-      <ul className="mt-3 grid gap-2">
+      <ul className="mt-3 grid grid-cols-1 gap-2">
         {rows.map((row) => {
           const editable = row.status === "attended" && !row.own;
           const inputId = `hours-${row.id}`;
           return (
-            <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-row border border-hairline bg-surface p-3">
+            <li key={row.id} className="min-w-0 flex flex-wrap items-center gap-3 rounded-row border border-hairline bg-surface p-3">
               <PersonAvatar name={row.name} avatarUrl={row.avatarUrl} />
               <span className="min-w-0 flex-1 basis-40">
                 <span className="block truncate font-bold">{row.name}</span>

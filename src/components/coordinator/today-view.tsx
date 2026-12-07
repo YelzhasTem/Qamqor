@@ -79,7 +79,7 @@ export function TodayView({
             {hoursProjects.length ? (
               <section aria-labelledby="today-hours">
                 <h2 id="today-hours" className="text-lg font-extrabold">{copy.confirmHours}</h2>
-                <ul className="mt-3 grid gap-3">
+                <ul className="mt-3 grid grid-cols-1 gap-3">
                   {hoursProjects.map((project) => (
                     <li key={project.id} className="rounded-card border border-hairline bg-surface p-4">
                       <p className="font-bold">{project.title}</p>
@@ -175,9 +175,9 @@ function NewApplications({ pendingCount, applications }: { pendingCount: number;
         </Link>
       </div>
       {visible.length ? (
-        <ul className="mt-2 grid gap-2">
+        <ul className="mt-2 grid grid-cols-1 gap-2">
           {visible.map((application) => (
-            <li key={application.id} className="flex items-center gap-3 rounded-row border border-hairline bg-surface p-3">
+            <li key={application.id} className="min-w-0 flex items-center gap-3 rounded-row border border-hairline bg-surface p-3">
               <PersonAvatar name={application.name} avatarUrl={application.avatarUrl} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-bold">{application.name}</p>

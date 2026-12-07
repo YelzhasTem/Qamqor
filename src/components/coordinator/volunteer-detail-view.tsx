@@ -66,7 +66,7 @@ export function VolunteerDetailView({
       {history.length === 0 ? (
         <p className="mt-3 rounded-card border border-hairline bg-surface p-5 text-[15px] text-ink-secondary">{copy.noHistory}</p>
       ) : (
-        <ul className="mt-3 grid gap-2">
+        <ul className="mt-3 grid grid-cols-1 gap-2">
           {history.map((row) => (
             <li key={row.id}>
               <Link href={`/coordinator/projects/${row.projectId}`} className="block rounded-row border border-hairline bg-surface p-3.5 transition-colors hover:bg-page">
