@@ -8,4 +8,13 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(env.API_URL)) throw new Error('Re
 const { createClient } = require(path.join(root, 'node_modules/@supabase/supabase-js'));
 const db = createClient(env.API_URL, env.SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 async function userId(email) { const { data } = await db.auth.admin.listUsers({ perPage: 200 }); return data.users.find((u) => u.email === email)?.id; }
-module.exports = { db, userId };
+// A client signed in as one demo account (anon key and the person's own
+// session), for proving that the database refuses something no screen offers.
+async function userClient(email) {
+  const { demoPassword } = require('../lib/demo-password.cjs');
+  const client = createClient(env.API_URL, env.ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error } = await client.auth.signInWithPassword({ email, password: demoPassword() });
+  if (error) throw new Error(`sign in ${email}: ${error.message}`);
+  return client;
+}
+module.exports = { db, userId, userClient };

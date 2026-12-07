@@ -1,5 +1,7 @@
 // Part 4 flows: consent, public profile, phone for staff, deleting an account,
 // admin screens and teams, correcting confirmed hours and the small fixes.
+// Since Part 4b the staff account is the organization coordinator (head.help);
+// the project coordinator flows are in e2e-part4b.cjs.
 // Runs after e2e.cjs (npm run test:e2e) against a server on localhost:3000
 // and the demo data of npm run demo:reset. Run demo:reset again afterwards.
 const fs = require('fs');
@@ -121,7 +123,7 @@ const toast = (page, text) => page.locator('[data-sonner-toast]', { hasText: tex
 
   // 5. Phone for staff: a call button on a phone, the number as text from 1024 px.
   {
-    const s = await session(browser, 'coordinator.help@demo.qamqor.test');
+    const s = await session(browser, 'head.help@demo.qamqor.test');
     await s.page.goto(`${BASE}/coordinator/projects/${fairId}`, { waitUntil: 'networkidle' });
     const call = s.page.getByRole('link', { name: /^Позвонить: / }).first();
     const box = await call.boundingBox();
@@ -131,7 +133,7 @@ const toast = (page, text) => page.locator('[data-sonner-toast]', { hasText: tex
     await s.ctx.close();
     const v = await session(browser, 'volunteer02@demo.qamqor.test');
     await v.page.goto(BASE + '/profile', { waitUntil: 'networkidle' });
-    check('the profile says who sees the phone', (await mainText(v.page)).includes('Телефон видят организации, которые одобрили вашу заявку.'));
+    check('the profile says who sees the phone', (await mainText(v.page)).includes('Телефон видят координаторы проектов и организаций, которые одобрили вашу заявку.'));
     await v.ctx.close();
   }
 
@@ -148,14 +150,14 @@ const toast = (page, text) => page.locator('[data-sonner-toast]', { hasText: tex
     const { data: gone } = await db.auth.admin.getUserById(person.id);
     check('the account is gone', !gone?.user);
     await v.ctx.close();
-    const staff = await session(browser, 'coordinator.help@demo.qamqor.test');
+    const staff = await session(browser, 'head.help@demo.qamqor.test');
     await staff.page.goto(BASE + '/profile', { waitUntil: 'networkidle' });
     const text = await mainText(staff.page);
-    check('staff see a note instead of the delete button', text.includes('попросите сначала убрать вас из команды') && (await staff.page.getByRole('button', { name: 'Удалить аккаунт' }).count()) === 0);
+    check('an organization coordinator sees a note instead of the delete button', text.includes('попросите сначала убрать вас из команды') && (await staff.page.getByRole('button', { name: 'Удалить аккаунт' }).count()) === 0);
     await staff.ctx.close();
   }
 
-  // 7. Admin: create an organization, appoint a head, hide it.
+  // 7. Admin: create an organization, appoint and remove organization coordinators, hide it.
   const futureHead = await freshUser('head');
   const futureCoordinator = await freshUser('coordinator');
   let orgId = null;
@@ -178,26 +180,39 @@ const toast = (page, text) => page.locator('[data-sonner-toast]', { hasText: tex
     await a.page.fill('#appoint-email', 'nobody-' + suffix + '@example.test');
     await a.page.getByRole('button', { name: 'Назначить', exact: true }).click();
     check('an unknown e-mail is explained', await a.page.getByText('Аккаунт с такой почтой не найден').first().waitFor({ timeout: 10000 }).then(() => true, () => false));
+    const teamText = await mainText(a.page);
+    check('the team form appoints organization coordinators only, with no role choice',
+      teamText.includes('Назначить координатора организации') && teamText.includes('Координаторов проектов назначает сам координатор организации.')
+      && (await a.page.getByRole('radio', { name: /Руководитель|^Координатор$/ }).count()) === 0);
     await a.page.fill('#appoint-email', futureHead.email);
-    await a.page.getByRole('radio', { name: 'Руководитель' }).click();
     await a.page.getByRole('button', { name: 'Назначить', exact: true }).click();
-    check('appointing a head by e-mail', await toast(a.page, 'Назначен(а) в команду'));
+    check('appointing an organization coordinator by e-mail', await toast(a.page, 'Назначен(а) в команду'));
     const { data: m } = await db.from('organization_members').select('role').eq('organization_id', orgId).eq('user_id', futureHead.id).maybeSingle();
-    check('the head is in the team', m?.role === 'head');
+    check('the organization coordinator is in the team', m?.role === 'head');
+
+    // 8. The admin appoints a second organization coordinator and removes them;
+    // the organization coordinator has no way to add people to the team.
+    await a.page.waitForLoadState('networkidle');
+    await a.page.fill('#appoint-email', futureCoordinator.email);
+    await a.page.getByRole('button', { name: 'Назначить', exact: true }).click();
+    await a.page.getByRole('button', { name: 'Убрать из команды: E2E coordinator' }).waitFor({ timeout: 15000 });
+    const { data: second } = await db.from('organization_members').select('role').eq('organization_id', orgId).eq('user_id', futureCoordinator.id).maybeSingle();
+    check('an organization can have several organization coordinators', second?.role === 'head');
+    await a.page.getByRole('button', { name: 'Убрать из команды: E2E coordinator' }).click();
+    await a.page.getByRole('dialog').getByRole('button', { name: 'Убрать из команды', exact: true }).click();
+    check('the admin removes an organization coordinator', await toast(a.page, 'Убран(а) из команды: E2E coordinator'));
+    const { data: after } = await db.from('organization_members').select('role').eq('organization_id', orgId).eq('user_id', futureCoordinator.id).maybeSingle();
+    const { data: afterProfile } = await db.from('profiles').select('role').eq('id', futureCoordinator.id).single();
+    check('the removed person is a volunteer member again', after?.role === 'volunteer' && afterProfile.role === 'volunteer', JSON.stringify(after));
     check('admin organization screens without console errors', a.errors.length === 0, a.errors.join(' | ').slice(0, 200));
 
-    // 8. The head adds and removes a coordinator.
     const h = await session(browser, futureHead.email);
     await h.page.goto(BASE + '/coordinator/organization', { waitUntil: 'networkidle' });
-    await h.page.fill('#add-coordinator-email', futureCoordinator.email);
-    await h.page.getByRole('button', { name: 'Добавить', exact: true }).click();
-    check('the head adds a coordinator', await toast(h.page, 'Координатор добавлен'));
-    await h.page.waitForLoadState('networkidle');
-    await h.page.getByRole('button', { name: 'Убрать из команды: E2E coordinator' }).click();
-    await h.page.getByRole('dialog').getByRole('button', { name: 'Убрать', exact: true }).click();
-    await h.page.waitForTimeout(1500);
-    const { data: after } = await db.from('organization_members').select('role').eq('organization_id', orgId).eq('user_id', futureCoordinator.id).maybeSingle();
-    check('the head removes the coordinator', after?.role === 'volunteer' || after === null, JSON.stringify(after));
+    const orgText = await mainText(h.page);
+    check('the organization coordinator has no form to add people to the team',
+      (await h.page.locator('#add-coordinator-email').count()) === 0 && (await h.page.getByRole('button', { name: /Добавить|Убрать/ }).count()) === 0
+      && orgText.includes('Координаторов организации назначает администратор платформы. Координаторов проектов вы назначаете на странице проекта.'));
+    check('the team lists the organization coordinator by the new role name', orgText.includes('E2E head') && orgText.includes('Координатор организации') && !orgText.includes('Руководитель'));
 
     // Hiding the organization takes the cabinet away from its team.
     await a.page.reload({ waitUntil: 'networkidle' });
@@ -205,7 +220,7 @@ const toast = (page, text) => page.locator('[data-sonner-toast]', { hasText: tex
     await a.page.getByRole('dialog').getByRole('button', { name: 'Скрыть', exact: true }).click();
     check('hiding asks first and confirms', await toast(a.page, 'Организация скрыта'));
     await h.page.goto(BASE + '/cabinet', { waitUntil: 'networkidle' });
-    check('staff of a hidden organization see «Кабинет недоступен»', (await h.page.locator('body').innerText()).includes('Кабинет недоступен'));
+    check('the coordinator of a hidden organization sees «Кабинет недоступен»', (await h.page.locator('body').innerText()).includes('Кабинет недоступен'));
     await h.ctx.close();
 
     await a.page.goto(BASE + '/admin/users', { waitUntil: 'networkidle' });
@@ -213,11 +228,11 @@ const toast = (page, text) => page.locator('[data-sonner-toast]', { hasText: tex
     await a.ctx.close();
   }
 
-  // 9. Correcting confirmed hours: head only, with a reason; the volunteer sees it.
+  // 9. Correcting confirmed hours: organization coordinator only, with a reason; the volunteer sees it.
   {
     const c = await session(browser, 'coordinator.help@demo.qamqor.test', { width: 1280, height: 900 });
     await c.page.goto(`${BASE}/coordinator/projects/${foodId}?tab=hours`, { waitUntil: 'networkidle' });
-    check('a coordinator has no «Исправить»', (await c.page.getByRole('button', { name: /^Исправить часы:/ }).count()) === 0);
+    check('a project coordinator has no «Исправить»', (await c.page.getByRole('button', { name: /^Исправить часы:/ }).count()) === 0);
     await c.ctx.close();
     const h = await session(browser, 'head.help@demo.qamqor.test');
     await h.page.goto(`${BASE}/coordinator/projects/${foodId}?tab=hours`, { waitUntil: 'networkidle' });
@@ -234,7 +249,7 @@ const toast = (page, text) => page.locator('[data-sonner-toast]', { hasText: tex
     const marker = h.page.getByRole('button', { name: /^Исправлено / }).first();
     await marker.click();
     check('the row shows «Исправлено» and the reason on tap', await h.page.getByText('Причина: Ушёл раньше на два часа').first().isVisible());
-    check('the note names the head', (await mainText(h.page)).includes('Исправить подтверждённые часы может руководитель.'));
+    check('the note names the organization coordinator', (await mainText(h.page)).includes('Исправить подтверждённые часы может только координатор организации.'));
     const { data: people } = await db.from('profiles').select('id').eq('full_name', name);
     const vid = people[0]?.id;
     const { data: hoursRow } = await db.from('volunteer_hours').select('hours').eq('project_id', foodId).eq('volunteer_id', vid).single();
@@ -255,7 +270,7 @@ const toast = (page, text) => page.locator('[data-sonner-toast]', { hasText: tex
     check('/projects goes to the landing', new URL(anon.page.url()).pathname === '/' && r.ok());
     await anon.ctx.close();
 
-    const s = await session(browser, 'coordinator.help@demo.qamqor.test');
+    const s = await session(browser, 'head.help@demo.qamqor.test');
     await s.page.goto(`${BASE}/coordinator/applications?project=${fairId}`, { waitUntil: 'networkidle' });
     const boxes = s.page.getByRole('checkbox', { name: /^Выбрать: / }).filter({ visible: true });
     if (await boxes.count()) {
