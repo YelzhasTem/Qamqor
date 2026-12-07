@@ -42,36 +42,6 @@ export async function getDashboardProjects(limit = 100) {
   return enrichProjects(data ?? []);
 }
 
-export type ProjectFilters = { q?: string; city?: string; category?: string; format?: string; sort?: string; page?: number };
-export async function getProjectCatalog(filters: ProjectFilters, pageSize = 9) {
-  const supabase = await createClient();
-  const page = Math.max(1, filters.page ?? 1);
-  let query = supabase.from("projects").select("*", { count: "exact" }).eq("status", "published");
-  if (filters.q) {
-    const q = filters.q.replace(/[%_,()]/g, " ").trim();
-    if (q) query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%,city.ilike.%${q}%,category.ilike.%${q}%`);
-  }
-  if (filters.city) query = query.eq("city", filters.city);
-  if (filters.category) query = query.eq("category", filters.category);
-  if (filters.format === "online" || filters.format === "offline") query = query.eq("format", filters.format);
-  if (filters.sort === "newest") query = query.order("created_at", { ascending: false });
-  else if (filters.sort === "hours") query = query.order("volunteer_hours", { ascending: false });
-  else query = query.order("start_date", { ascending: true });
-  const from = (page - 1) * pageSize;
-  const { data, count, error } = await query.range(from, from + pageSize - 1);
-  if (error) throw error;
-
-  const { data: facets } = await supabase.from("projects").select("city, category").eq("status", "published").limit(500);
-  return {
-    projects: await enrichProjects(data ?? []),
-    count: count ?? 0,
-    page,
-    pageSize,
-    cities: [...new Set((facets ?? []).map((item) => item.city))].sort(),
-    categories: [...new Set((facets ?? []).map((item) => item.category))].sort(),
-  };
-}
-
 export async function getProjectById(id: string) {
   const supabase = await createClient();
   const { data } = await supabase.from("projects").select("*").eq("id", id).maybeSingle();

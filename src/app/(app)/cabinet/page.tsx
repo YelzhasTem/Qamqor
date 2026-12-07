@@ -27,8 +27,9 @@ export default async function CabinetPage() {
   const published = projects.filter((project) => project.status === "published");
   const events = published.filter((project) => touchesAlmatyDay(project, today));
   const nextEvent = events.length ? null : published.find((project) => new Date(project.start_date).getTime() > now.getTime()) ?? null;
+  // Only events that are over: hours of a running event are confirmed after it ends.
   const hoursProjects = projects
-    .filter((project) => project.counts.pendingHours > 0)
+    .filter((project) => project.counts.pendingHours > 0 && new Date(project.end_date).getTime() <= now.getTime())
     .sort((a, b) => b.start_date.localeCompare(a.start_date));
 
   return (

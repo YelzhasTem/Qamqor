@@ -267,25 +267,28 @@ export function ApplicationsView({
           className="fixed inset-x-0 bottom-[calc(4rem+var(--safe-bottom))] z-30 px-3 lg:bottom-6 lg:left-60 lg:px-8"
         >
           <div className="mx-auto flex max-w-[640px] flex-wrap items-center gap-2 rounded-card bg-ink px-4 py-3 text-white shadow-xl lg:max-w-[1036px]">
-            <p aria-live="polite" className="min-w-0 flex-1 text-[15px] font-semibold">
+            {/* Below 640px the counts line takes its own row above the buttons. */}
+            <p aria-live="polite" className="min-w-0 basis-full text-[15px] font-semibold sm:basis-0 sm:flex-1">
               {overCapacity ? fill(copy.overCapacity, { count: selected.length, free: project.free }) : fill(copy.selected, { count: selected.length })}
             </p>
-            {busy ? <Loader2 aria-hidden="true" className="size-5 animate-spin" /> : null}
-            {filter === "pending" || filter === "approved" ? (
-              <Button
-                variant="ghost"
-                className="text-white hover:bg-white/15"
-                disabled={busy}
-                onClick={() => (filter === "approved" ? setConfirmOpen(true) : void apply("rejected"))}
-              >
-                <X />{copy.reject}
-              </Button>
-            ) : null}
-            {filter === "pending" || filter === "rejected" ? (
-              <Button className="bg-surface text-ink hover:bg-surface/90" disabled={busy || overCapacity} onClick={() => void apply("approved")}>
-                <Check />{copy.approve}
-              </Button>
-            ) : null}
+            <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+              {busy ? <Loader2 aria-hidden="true" className="size-5 animate-spin" /> : null}
+              {filter === "pending" || filter === "approved" ? (
+                <Button
+                  variant="ghost"
+                  className="text-white hover:bg-white/15"
+                  disabled={busy}
+                  onClick={() => (filter === "approved" ? setConfirmOpen(true) : void apply("rejected"))}
+                >
+                  <X />{copy.reject}
+                </Button>
+              ) : null}
+              {filter === "pending" || filter === "rejected" ? (
+                <Button className="bg-surface text-ink hover:bg-surface/90" disabled={busy || overCapacity} onClick={() => void apply("approved")}>
+                  <Check />{copy.approve}
+                </Button>
+              ) : null}
+            </div>
           </div>
         </div>
       ) : null}

@@ -80,6 +80,13 @@ const ru = {
     text: "Организация скрыта администратором платформы.",
     signOut: "Выйти из аккаунта",
   },
+  certificate: {
+    title: "СЕРТИФИКАТ",
+    intro: "Настоящим подтверждается, что",
+    participated: "принял(а) участие в волонтёрском проекте",
+    contribution: "и внёс(ла) вклад в объёме {hours} волонтёрских часов",
+    completed: "Дата завершения",
+  },
   errors: {
     consent_required: "Чтобы продолжить, нужно согласие.",
     staff_cannot_delete_account: "Чтобы удалить аккаунт, попросите сначала убрать вас из команды организации.",
@@ -167,6 +174,13 @@ const kk: Personal = {
     text: "Ұйымды платформа әкімшісі жасырды.",
     signOut: "Аккаунттан шығу",
   },
+  certificate: {
+    title: "СЕРТИФИКАТ",
+    intro: "Осы сертификат растайды:",
+    participated: "еріктілер жобасына қатысты",
+    contribution: "Еріктілік сағаттары: {hours}",
+    completed: "Аяқталған күні",
+  },
   errors: {
     consent_required: "Жалғастыру үшін келісім қажет.",
     staff_cannot_delete_account: "Аккаунтты жою үшін алдымен сізді ұйым командасынан шығаруды сұраңыз.",
@@ -251,6 +265,13 @@ const en: Personal = {
     title: "Workspace unavailable",
     text: "The organization was hidden by the platform admin.",
     signOut: "Sign out",
+  },
+  certificate: {
+    title: "CERTIFICATE",
+    intro: "This is to certify that",
+    participated: "took part in the volunteer project",
+    contribution: "and contributed {hours} volunteer hours",
+    completed: "Completion date",
   },
   errors: {
     consent_required: "You need to agree to continue.",

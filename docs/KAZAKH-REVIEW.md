@@ -30,8 +30,8 @@ fails if a key goes missing.
 | 17 | 2 | volunteer.bar.joinNotice | Вы вступите в организацию «{name}» | Сіз «{name}» ұйымына қосыласыз | |
 | 18 | 2 | volunteer.profile.leaveCancels | Будет отменена {count} заявка на предстоящие события. | Алдағы іс-шараларға берілген {count} өтінім қайтарылады. | «қайтарылады» or «жойылады»? |
 | 19 | 2 | (Intl) weekday abbreviations | пн вт ср чт пт сб вс | дс сс ср бс жм сб жс | Come from the browser's `kk-KZ` data; tell us if the app should spell its own. |
-| 20 | 3 | coordinator.common.checkedInAt | Отмечен(а) в {time} | {time}-де белгіленді | The suffix after a time should follow the number (10:25-те, 09:40-та). We use one fixed «-де». |
-| 21 | 3 | coordinator.common.alreadyCheckedInAt | Уже отмечен(а) в {time} | {time}-де белгіленіп қойған | Same suffix question as #20. |
+| 20 | 3, 4 | coordinator.common.checkedInAt, coordinator.scanner.checkedIn | Отмечен(а) в {time} | Белгіленген уақыты: {time} | Reworded in Part 4 so no case ending is attached to the time (was «{time}-де белгіленді»). Please check that the new wording reads naturally. |
+| 21 | 3, 4 | coordinator.common.alreadyCheckedInAt, coordinator.scanner.already | Уже отмечен(а) в {time} | Бұрын белгіленген, уақыты: {time} | Reworded in Part 4 like #20 (was «{time}-де белгіленіп қойған»). |
 | 22 | 3 | coordinator.common.places | Свободно {free} из {total} мест | {total} орынның {free} бос | See #15. |
 | 23 | 3 | coordinator.today.progressLabel, coordinator.project.checkedInCount | Отмечено {done} из {total} | {total} адамның {done} белгіленді | |
 | 24 | 3 | coordinator.shell.applicationsBadge | Заявки, {count} новых | Өтінімдер, жаңасы: {count} | Read aloud by screen readers on the tab. |
@@ -43,5 +43,5 @@ fails if a key goes missing.
 | 30 | 3 | coordinator.checkin.markPresent | Отметить присутствие | Қатысқанын белгілеу | |
 | 31 | 3 | coordinator.shell.more | Ещё | Тағы | Tab bar label, very short space. |
 | 32 | 3 | coordinator.form.validation.endBeforeStart | Окончание должно быть позже начала | Аяқталуы басталуынан кейін болуы керек | |
-| 33 | 3 | coordinator.admin.roleNotice | Смена роли здесь не делает человека сотрудником организации… | Мұнда рөлді өзгерту адамды ұйым қызметкері етпейді… | |
+| 33 | 3 | ~~coordinator.admin.roleNotice~~ | — | — | Removed in Part 4 together with the role switch on /admin/users. |
 | 34 | 3 | coordinator.project.staffBar | Вы в команде организации этого проекта | Сіз осы жоба ұйымының командасындасыз | |

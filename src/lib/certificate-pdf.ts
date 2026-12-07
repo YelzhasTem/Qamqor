@@ -4,6 +4,9 @@ import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { brand } from "@/config/brand";
 import { formatDate } from "@/lib/datetime";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { fill } from "@/lib/i18n/format";
+import type { Locale } from "@/lib/i18n/config";
 
 const certificateColors = {
   primary: pdfColor("#DC2626"),
@@ -25,7 +28,9 @@ export type CertificateData = {
   completedAt: string;
 };
 
-export async function generateCertificatePdf(data: CertificateData) {
+/** The certificate in the reader's language; the text comes from t.personal.certificate. */
+export async function generateCertificatePdf(data: CertificateData, locale: Locale = "ru") {
+  const copy = getDictionary(locale).personal.certificate;
   const document = await PDFDocument.create();
   document.registerFontkit(fontkit);
   document.setTitle(`${brand.name} Certificate - ${data.volunteerName}`);
@@ -44,22 +49,22 @@ export async function generateCertificatePdf(data: CertificateData) {
 
   page.drawCircle({ x: width / 2, y: height - 82, size: 25, color: certificateColors.primary });
   centered(page, "Q", font, 25, height - 91, certificateColors.surface);
-  centered(page, "QAMQOR", font, 13, height - 122, certificateColors.text);
+  centered(page, brand.name.toUpperCase(), font, 13, height - 122, certificateColors.text);
   centered(page, "VOLUNTEER MANAGEMENT PLATFORM", font, 7.5, height - 138, certificateColors.muted);
 
-  centered(page, "СЕРТИФИКАТ", font, 35, height - 202, certificateColors.text);
-  centered(page, "Настоящим подтверждается, что", font, 11, height - 235, certificateColors.muted);
+  centered(page, copy.title, font, 35, height - 202, certificateColors.text);
+  centered(page, copy.intro, font, 11, height - 235, certificateColors.muted);
   centered(page, data.volunteerName, font, fitSize(data.volunteerName, font, 32, width - 170), height - 286, certificateColors.primary);
   page.drawLine({ start: { x: 150, y: height - 297 }, end: { x: width - 150, y: height - 297 }, color: certificateColors.border, thickness: 0.8 });
-  centered(page, "принял(а) участие в волонтёрском проекте", font, 10.5, height - 327, certificateColors.muted);
+  centered(page, copy.participated, font, 10.5, height - 327, certificateColors.muted);
   drawWrappedCentered(page, `«${data.projectTitle}»`, font, 18, height - 365, width - 180, 23, certificateColors.text);
 
   const contributionY = height - 420;
-  centered(page, `и внёс(ла) вклад в объёме ${formatHours(data.hours)} волонтёрских часов`, font, 11.5, contributionY, certificateColors.text);
+  centered(page, fill(copy.contribution, { hours: formatHours(data.hours, locale) }), font, 11.5, contributionY, certificateColors.text);
 
   // Almaty calendar date, through the same helper as every screen.
-  const dateText = formatDate(data.completedAt, "ru", "full");
-  page.drawText("Дата завершения", { x: 95, y: 87, size: 8, font, color: certificateColors.muted });
+  const dateText = formatDate(data.completedAt, locale, "full");
+  page.drawText(copy.completed, { x: 95, y: 87, size: 8, font, color: certificateColors.muted });
   page.drawText(dateText, { x: 95, y: 67, size: 10, font, color: certificateColors.text });
   page.drawText(brand.name, { x: width - 186, y: 67, size: 15, font, color: certificateColors.primary });
   page.drawLine({ start: { x: width - 205, y: 61 }, end: { x: width - 90, y: 61 }, color: certificateColors.secondary, thickness: 0.7 });
@@ -90,8 +95,8 @@ function drawWrappedCentered(page: PDFPage, text: string, font: PDFFont, size: n
   lines.slice(0, 2).forEach((item, index) => centered(page, item, font, size, y - index * lineHeight, color));
 }
 
-function formatHours(hours: number) {
-  return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(hours);
+function formatHours(hours: number, locale: Locale) {
+  return new Intl.NumberFormat(locale === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 2 }).format(hours);
 }
 
 function pdfColor(hex: string) {

@@ -1,6 +1,6 @@
 import type { DictionaryShape } from "@/lib/i18n/types";
 
-// Public site: landing, project catalog, project and volunteer pages.
+// Public site: landing, project and volunteer pages.
 const ru = {
   nav: { organizations: "Организации", howItWorks: "Как это работает", signIn: "Войти", openApp: "Открыть приложение", projects: "Проекты" },
   hero: {
@@ -41,30 +41,6 @@ const ru = {
     button: "Открыть приложение",
   },
   footer: { languages: "Язык" },
-  catalog: {
-  eyebrow: "Каталог",
-  title: "Найдите проект, который вам близок",
-  description: "Помогайте там, где ваши время, опыт и внимание принесут наибольшую пользу.",
-  found: "Найдено",
-  search: "Поиск проектов",
-  city: "Город",
-  allCities: "Все города",
-  category: "Категория",
-  allCategories: "Все категории",
-  format: "Формат",
-  anyFormat: "Любой формат",
-  sort: "Сортировка",
-  soon: "Скоро",
-  newest: "Сначала новые",
-  mostHours: "Больше часов",
-  apply: "Применить",
-  details: "Подробнее",
-  emptyTitle: "Проекты не найдены",
-  emptyDescription: "Попробуйте изменить запрос или сбросить фильтры.",
-  reset: "Сбросить фильтры",
-  previousPage: "Предыдущая страница",
-  nextPage: "Следующая страница",
-},
   project: {
   back: "Назад к проектам",
   start: "Начало",
@@ -113,7 +89,6 @@ const ru = {
   retry: "Повторить",
   notFoundTitle: "Проект не найден",
   notFoundDescription: "Возможно, он был удалён или ещё не опубликован.",
-  toCatalog: "Перейти в каталог",
 },
 } as const;
 
@@ -159,30 +134,6 @@ const kk: Marketing = {
     button: "Қолданбаны ашу",
   },
   footer: { languages: "Тіл" },
-  catalog: {
-  eyebrow: "Каталог",
-  title: "Өзіңізге жақын жобаны табыңыз",
-  description: "Уақытыңыз, тәжірибеңіз бен ықыласыңыз ең көп пайда әкелетін жерде көмектесіңіз.",
-  found: "Табылды",
-  search: "Жобаларды іздеу",
-  city: "Қала",
-  allCities: "Барлық қалалар",
-  category: "Санат",
-  allCategories: "Барлық санаттар",
-  format: "Формат",
-  anyFormat: "Кез келген формат",
-  sort: "Сұрыптау",
-  soon: "Жақында өтетіндер",
-  newest: "Алдымен жаңалары",
-  mostHours: "Сағаты көбірек",
-  apply: "Қолдану",
-  details: "Толығырақ",
-  emptyTitle: "Жобалар табылмады",
-  emptyDescription: "Сұрауды өзгертіп көріңіз немесе сүзгілерді қалпына келтіріңіз.",
-  reset: "Сүзгілерді тазарту",
-  previousPage: "Алдыңғы бет",
-  nextPage: "Келесі бет",
-},
   project: {
   back: "Жобаларға оралу",
   start: "Басталуы",
@@ -231,7 +182,6 @@ const kk: Marketing = {
   retry: "Қайталау",
   notFoundTitle: "Жоба табылмады",
   notFoundDescription: "Жоба жойылған немесе әлі жарияланбаған болуы мүмкін.",
-  toCatalog: "Каталогқа өту",
 },
 };
 
@@ -275,30 +225,6 @@ const en: Marketing = {
     button: "Open the app",
   },
   footer: { languages: "Language" },
-  catalog: {
-  eyebrow: "Catalog",
-  title: "Find a project that matters to you",
-  description: "Help where your time, experience and care can make the greatest difference.",
-  found: "Found",
-  search: "Search projects",
-  city: "City",
-  allCities: "All cities",
-  category: "Category",
-  allCategories: "All categories",
-  format: "Format",
-  anyFormat: "Any format",
-  sort: "Sort",
-  soon: "Starting soon",
-  newest: "Newest first",
-  mostHours: "Most hours",
-  apply: "Apply filters",
-  details: "View details",
-  emptyTitle: "No projects found",
-  emptyDescription: "Try changing your search or clearing the filters.",
-  reset: "Clear filters",
-  previousPage: "Previous page",
-  nextPage: "Next page",
-},
   project: {
   back: "Back to projects",
   start: "Starts",
@@ -347,7 +273,6 @@ const en: Marketing = {
   retry: "Try again",
   notFoundTitle: "Project not found",
   notFoundDescription: "It may have been removed or not published yet.",
-  toCatalog: "Go to the catalog",
 },
 };
 
