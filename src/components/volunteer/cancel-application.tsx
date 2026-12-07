@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { Button } from "@/components/ui/button";
-import { ConfirmSheet } from "@/components/volunteer/confirm-sheet";
+import { ConfirmSheet } from "@/components/shared/confirm-sheet";
 import { cancelApplicationAction } from "@/lib/actions/applications";
 import { errorText } from "@/lib/errors";
 

@@ -12,7 +12,7 @@ import { ProjectCover } from "@/components/projects/project-cover";
 import { ChipLabel } from "@/components/shared/chip";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
-import { ConfirmSheet } from "@/components/volunteer/confirm-sheet";
+import { ConfirmSheet } from "@/components/shared/confirm-sheet";
 import { applyToProjectAction, cancelApplicationAction } from "@/lib/actions/applications";
 import { formatEventWhen } from "@/lib/datetime";
 import { errorText } from "@/lib/errors";
