@@ -32,3 +32,46 @@ export async function requireRole(role: UserRole) {
   if (!hasRole) redirect("/dashboard");
   return profile;
 }
+
+export type StaffRole = "coordinator" | "head";
+
+export type StaffMembership = {
+  role: StaffRole;
+  organization: { id: string; name: string; summary: string; logoUrl: string | null };
+};
+
+/**
+ * The caller's staff membership (coordinator or head) with its organization,
+ * or null. A person is staff in at most one organization; a hidden
+ * organization gives no staff rights (public.is_org_staff), so it is ignored.
+ */
+export const getStaffMembership = cache(async (): Promise<StaffMembership | null> => {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("organization_members")
+    .select("role, organizations(id, name, summary, logo_url, status)")
+    .eq("user_id", user.id)
+    .in("role", ["coordinator", "head"])
+    .maybeSingle();
+  const organization = data?.organizations;
+  if (!data || !organization || organization.status !== "active") return null;
+  return {
+    role: data.role as StaffRole,
+    organization: { id: organization.id, name: organization.name, summary: organization.summary, logoUrl: organization.logo_url },
+  };
+});
+
+/**
+ * For staff pages and actions: the profile and the staff membership. An admin
+ * is sent to the admin screens; anyone else without a membership to /dashboard
+ * (where a coordinator without an organization gets a calm explanation).
+ */
+export async function requireStaff() {
+  const profile = await getCurrentProfile();
+  if (!profile) redirect("/auth/login");
+  const membership = await getStaffMembership();
+  if (!membership) redirect(profile.role === "admin" ? "/admin/users" : "/dashboard");
+  return { profile, membership };
+}

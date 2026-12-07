@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { ProjectForm } from "@/components/forms/project-form";
-import { requireRole } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Создание проекта" };
 
 export default async function NewProjectPage() {
-  await requireRole("coordinator");
+  await requireStaff();
 
   return (
     <div className="mx-auto max-w-4xl">

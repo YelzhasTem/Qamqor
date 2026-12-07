@@ -1,10 +1,11 @@
 // The one place that turns database and API errors into messages for people.
-// Database functions raise stable codes (see the migration
-// 20261125090000_application_guards_and_checkin_codes.sql); raw error text is
+// Database functions raise stable codes (see the migrations
+// 20261125090000_application_guards_and_checkin_codes.sql and
+// 20261207091000_application_status_checkin_and_hours.sql); raw error text is
 // never shown to a user.
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 
-export const appErrorCodes = [
+const volunteerCodes = [
   "not_authenticated",
   "not_a_volunteer",
   "project_not_open",
@@ -20,6 +21,28 @@ export const appErrorCodes = [
   "unknown",
 ] as const;
 
+const staffCodes = [
+  "not_staff",
+  "application_not_found",
+  "invalid_transition",
+  "mixed_projects",
+  "own_application",
+  "checkin_not_found",
+  "checkin_too_early",
+  "checkin_closed",
+  "hours_not_offered",
+  "hours_already_confirmed",
+  "hours_out_of_range",
+  "hours_not_allowed",
+  "organization_required",
+  "project_owner_locked",
+  "project_has_applications",
+  "project_not_found",
+  "whatsapp_required",
+] as const;
+
+export const appErrorCodes = [...volunteerCodes, ...staffCodes] as const;
+
 export type AppErrorCode = (typeof appErrorCodes)[number];
 
 type ErrorLike = { message?: string | null; code?: string | null } | null | undefined;
@@ -34,14 +57,19 @@ export function toErrorCode(error: ErrorLike | unknown): AppErrorCode {
   const message = typeof value.message === "string" ? value.message.trim() : "";
   const code = typeof value.code === "string" ? value.code : "";
   if (isAppErrorCode(message)) return message;
+  if (/WhatsApp group link is required/i.test(message)) return "whatsapp_required";
   if (code === "23505") return "already_applied";
+  if (code === "23514" || code === "22P02" || code === "22007" || code === "22008") return "invalid_input";
   if (code === "P0002") return "organization_not_found";
   if (code === "42501" && /coordinator|head|staff/i.test(message)) return "staff_cannot_leave";
+  if (code === "42501" && /row-level security/i.test(message)) return "not_staff";
   if (code === "QA401" || code === "PGRST301") return "not_authenticated";
   return "unknown";
 }
 
 /** Translated message for an error code, for toasts and form messages. */
 export function errorText(code: string | null | undefined, t: Dictionary) {
-  return t.volunteer.errors[isAppErrorCode(code) ? code : "unknown"];
+  if (!isAppErrorCode(code)) return t.volunteer.errors.unknown;
+  if (code in t.coordinator.errors) return t.coordinator.errors[code as keyof Dictionary["coordinator"]["errors"]];
+  return t.volunteer.errors[code as keyof Dictionary["volunteer"]["errors"]];
 }

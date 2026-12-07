@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProjectForm } from "@/components/forms/project-form";
-import { requireRole } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Редактирование проекта" };
 
 export default async function EditProjectPage({ params }: { params: Promise<{ id: string }> }) {
-  const profile = await requireRole("coordinator");
+  const { membership } = await requireStaff();
   const { id } = await params;
   const supabase = await createClient();
   const [{ data: project }, { data: whatsappGroup }] = await Promise.all([
-    supabase.from("projects").select("*").eq("id", id).eq("coordinator_id", profile.id).maybeSingle(),
+    supabase.from("projects").select("*").eq("id", id).eq("organization_id", membership.organization.id).maybeSingle(),
     supabase.from("project_whatsapp_groups").select("whatsapp_group_url").eq("project_id", id).maybeSingle(),
   ]);
 

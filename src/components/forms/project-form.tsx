@@ -25,6 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createProjectAction, saveProjectAction } from "@/lib/actions/projects";
+import { useLanguage } from "@/components/i18n/language-provider";
+import { errorText } from "@/lib/errors";
 import {
   isProjectBenefit,
   projectBenefitLabels,
@@ -69,6 +71,7 @@ function toProjectCity(value?: string | null) {
 
 export function ProjectForm({ project, whatsappGroupUrl = "" }: { project?: Project; whatsappGroupUrl?: string }) {
   const router = useRouter();
+  const { t } = useLanguage();
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(project?.cover_url ?? null);
   const [message, setMessage] = useState<string>();
@@ -122,7 +125,7 @@ export function ProjectForm({ project, whatsappGroupUrl = "" }: { project?: Proj
       ? await saveProjectAction(project.id, data)
       : await createProjectAction(data);
 
-    if (!result.success) return setMessage(result.error);
+    if (!result.success) return setMessage(errorText(result.error, t));
     toast.success(project ? "Проект обновлён" : "Проект создан");
     router.push("/coordinator/projects");
     router.refresh();

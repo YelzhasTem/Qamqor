@@ -7,7 +7,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { requireRole } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/datetime";
 import { getLocale } from "@/lib/i18n/server";
@@ -15,10 +15,10 @@ import { getLocale } from "@/lib/i18n/server";
 export const metadata: Metadata = { title: "Управление проектами" };
 export default async function CoordinatorProjectsPage() {
   const locale = await getLocale();
-  const profile = await requireRole("coordinator");
+  const { membership } = await requireStaff();
   const supabase = await createClient();
   const [{ data: projects }, { data: stats }] = await Promise.all([
-    supabase.from("projects").select("*").eq("coordinator_id", profile.id).order("created_at", { ascending: false }),
+    supabase.from("projects").select("*").eq("organization_id", membership.organization.id).order("created_at", { ascending: false }),
     supabase.from("project_public_stats").select("*"),
   ]);
   const statsMap = new Map((stats ?? []).map((item) => [item.project_id, item]));

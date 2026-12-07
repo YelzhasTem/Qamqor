@@ -4,16 +4,16 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Clock3, UserCheck, UsersRound } from "lucide-react";
 import { ApplicationManager, type ManagedApplication } from "@/components/projects/application-manager";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { requireRole } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { PublicProfile } from "@/types/app";
 
 export const metadata: Metadata = { title: "Участники проекта" };
 export default async function ProjectApplicationsPage({ params }: { params: Promise<{ id: string }> }) {
-  const profile = await requireRole("coordinator");
+  const { membership } = await requireStaff();
   const { id } = await params;
   const supabase = await createClient();
-  const { data: project } = await supabase.from("projects").select("*").eq("id", id).eq("coordinator_id", profile.id).maybeSingle();
+  const { data: project } = await supabase.from("projects").select("*").eq("id", id).eq("organization_id", membership.organization.id).maybeSingle();
   if (!project) notFound();
   const [{ data: applications }, { data: hours }] = await Promise.all([
     supabase.from("project_applications").select("*").eq("project_id", id).order("applied_at", { ascending: false }),

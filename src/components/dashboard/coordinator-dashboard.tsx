@@ -11,12 +11,12 @@ import { formatDateTime } from "@/lib/datetime";
 import { getLocale } from "@/lib/i18n/server";
 import type { Profile } from "@/types/app";
 
-export async function CoordinatorDashboard({ profile }: { profile: Profile }) {
+export async function CoordinatorDashboard({ profile, organizationId }: { profile: Profile; organizationId: string }) {
   const locale = await getLocale();
   const supabase = await createClient();
   const [{ data: projects }, { data: applications }] = await Promise.all([
-    supabase.from("projects").select("*").eq("coordinator_id", profile.id).order("created_at", { ascending: false }),
-    supabase.from("project_applications").select("*, projects!inner(id,title,coordinator_id)").eq("projects.coordinator_id", profile.id).order("applied_at", { ascending: false }),
+    supabase.from("projects").select("*").eq("organization_id", organizationId).order("created_at", { ascending: false }),
+    supabase.from("project_applications").select("*, projects!inner(id,title,organization_id)").eq("projects.organization_id", organizationId).order("applied_at", { ascending: false }),
   ]);
   const uniqueVolunteers = new Set((applications ?? []).map((item) => item.volunteer_id)).size;
   const pending = (applications ?? []).filter((item) => item.status === "pending");

@@ -382,13 +382,14 @@ async function main() {
       rejectedOnce = true;
     }
     check(
-      await admin.from("volunteer_hours").insert({
+      // Attended applications already have a pending row from the trigger.
+      await admin.from("volunteer_hours").upsert({
         volunteer_id: application.volunteerId,
         project_id: projectIds[application.projectKey],
         hours: application.hours,
-        confirmed_by: coordinatorOf(project.org),
+        confirmed_by: status === "pending" ? null : coordinatorOf(project.org),
         status,
-      }),
+      }, { onConflict: "volunteer_id,project_id" }),
       `hours ${application.projectKey}`,
     );
   }
