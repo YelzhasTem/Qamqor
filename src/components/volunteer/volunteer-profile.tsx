@@ -9,10 +9,17 @@ import { signOutAction } from "@/lib/actions/auth";
 import { getServerDictionary } from "@/lib/i18n/server";
 import { getMyApplications, isUpcoming } from "@/lib/queries/volunteer";
 import { createClient } from "@/lib/supabase/server";
+import { OrganizationAvatar } from "@/components/organizations/organization-avatar";
+import type { StaffMembership } from "@/lib/auth";
 import type { Profile } from "@/types/app";
 
-/** Profile screen for volunteers. Coordinators and admins keep the existing page. */
-export async function VolunteerProfile({ profile }: { profile: Profile }) {
+/**
+ * Profile screen for volunteers, reused for staff of an organization: for
+ * staff the block «Мои организации» becomes one read-only row with the
+ * organization and the role, and there is no public volunteer profile link.
+ * Platform admins keep the existing page.
+ */
+export async function VolunteerProfile({ profile, staff = null }: { profile: Profile; staff?: StaffMembership | null }) {
   const { t } = await getServerDictionary();
   const copy = t.volunteer.profile;
   const supabase = await createClient();
@@ -44,10 +51,23 @@ export async function VolunteerProfile({ profile }: { profile: Profile }) {
         <ProfileForm profile={profile} />
       </section>
 
-      <section className="mt-7">
-        <h2 className="mb-3 text-lg font-extrabold">{copy.organizations}</h2>
-        <ProfileOrganizations organizations={organizations} />
-      </section>
+      {staff ? (
+        <section className="mt-7">
+          <h2 className="mb-3 text-lg font-extrabold">{t.coordinator.profile.organization}</h2>
+          <div className="flex min-h-16 items-center gap-3 rounded-card border border-hairline bg-surface p-4">
+            <OrganizationAvatar name={staff.organization.name} logoUrl={staff.organization.logoUrl} />
+            <div className="min-w-0">
+              <p className="truncate font-bold">{staff.organization.name}</p>
+              <p className="text-sm text-ink-secondary">{t.coordinator.organization.roles[staff.role]}</p>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className="mt-7">
+          <h2 className="mb-3 text-lg font-extrabold">{copy.organizations}</h2>
+          <ProfileOrganizations organizations={organizations} />
+        </section>
+      )}
 
       <section className="mt-7">
         <h2 className="mb-3 text-lg font-extrabold">{copy.language}</h2>
@@ -55,9 +75,11 @@ export async function VolunteerProfile({ profile }: { profile: Profile }) {
       </section>
 
       <div className="mt-8 grid gap-3">
-        <Button asChild variant="secondary" size="lg">
-          <Link href={`/volunteers/${profile.id}`}>{copy.publicProfile}<ExternalLink /></Link>
-        </Button>
+        {staff ? null : (
+          <Button asChild variant="secondary" size="lg">
+            <Link href={`/volunteers/${profile.id}`}>{copy.publicProfile}<ExternalLink /></Link>
+          </Button>
+        )}
         <form action={signOutAction}>
           <Button type="submit" variant="secondary" size="lg" className="w-full"><LogOut />{copy.signOut}</Button>
         </form>

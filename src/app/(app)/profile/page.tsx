@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VolunteerProfile } from "@/components/volunteer/volunteer-profile";
 import { brand } from "@/config/brand";
-import { getCurrentProfile } from "@/lib/auth";
+import { getCurrentProfile, getStaffMembership } from "@/lib/auth";
 import { getServerDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,8 +21,10 @@ export default async function ProfilePage() {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/auth/login");
   if (profile.role === "volunteer") return <VolunteerProfile profile={profile} />;
+  const staff = await getStaffMembership();
+  if (staff) return <VolunteerProfile profile={profile} staff={staff} />;
 
-  // Coordinators and admins keep the existing profile page (its volunteer-only
+  // Admins keep the existing profile page (its volunteer-only
   // tabs moved to /hours and the volunteer profile).
   const supabase = await createClient();
   const { count: organizationCount } = await supabase.from("organization_members").select("organization_id", { count: "exact", head: true }).eq("user_id", profile.id);

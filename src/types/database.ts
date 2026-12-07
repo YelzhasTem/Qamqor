@@ -584,6 +584,16 @@ isOneToOne: false
 "new_checkin_code":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"organization_project_stats":
+{ Args: { "target_org": string }; Returns: {
+              "approved": number,"attended": number,"completed": number,"pending": number,"pending_hours": number,"project_id": string,"rejected": number
+            }[]
+                           },
+"organization_summary":
+{ Args: { "target_org": string }; Returns: {
+              "confirmed_hours": number,"events_held": number,"volunteers": number
+            }[]
+                           },
 "organization_volunteers":
 { Args: { "page_offset"?: number,"page_size"?: number,"search"?: string,"target_org": string }; Returns: {
               "avatar_url": string,"confirmed_hours": number,"events_attended": number,"full_name": string,"id": string,"joined_at": string,"total_count": number
