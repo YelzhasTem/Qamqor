@@ -18,7 +18,7 @@
     "test:access": "node scripts/smoke-organizations.mjs",
     "test:time": "node scripts/check-almaty-time.mjs",
     "test:contrast": "node scripts/check-contrast.mjs",
-    "test:e2e": "node scripts/e2e/e2e.cjs"
+    "test:e2e": "node scripts/e2e/e2e.cjs && node scripts/e2e/e2e-part4.cjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
