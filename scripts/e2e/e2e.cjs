@@ -152,7 +152,8 @@ async function staffMark(browser, projectId, name) {
   const dialogText = await v36.page.getByRole('dialog').innerText();
   check('leave sheet states the count', dialogText.includes('Будет отменена 1 заявка'), dialogText.replace(/\s+/g, ' ').slice(0, 160));
   await v36.page.getByRole('dialog').getByRole('button', { name: 'Выйти', exact: true }).click();
-  await v36.page.getByText('Отменена 1 заявка').waitFor({ timeout: 10000 });
+  // The toast, not the sheet: the sheet's own «Будет отменена 1 заявка…» matches the same words before the leave has happened.
+  await v36.page.locator('[data-sonner-toast]', { hasText: 'Отменена 1 заявка' }).first().waitFor({ timeout: 15000 });
   const { count: left } = await db.from('project_applications').select('id', { count: 'exact', head: true }).eq('volunteer_id', v36Id);
   const { count: memLeft } = await db.from('organization_members').select('user_id', { count: 'exact', head: true }).eq('user_id', v36Id);
   check('leave removed the application and the membership', left === 0 && memLeft === 0);
