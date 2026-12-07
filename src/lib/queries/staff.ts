@@ -98,6 +98,20 @@ export async function getPeople(organizationId: string, ids: string[]) {
   return people;
 }
 
+/**
+ * Phone numbers through public.organization_phones: only people with an
+ * approved, attended or completed application to a project of the
+ * organization come back. Never e-mail.
+ */
+export async function getPhones(organizationId: string, ids: string[]) {
+  const phones = new Map<string, string>();
+  if (!ids.length) return phones;
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("organization_phones", { target_org: organizationId, person_ids: [...new Set(ids)] });
+  for (const row of data ?? []) if (row.phone) phones.set(row.id, row.phone);
+  return phones;
+}
+
 function personOf(people: Map<string, PersonSummary>, id: string): PersonSummary {
   const person = people.get(id);
   return person ? { id, name: person.name, avatarUrl: person.avatarUrl } : { id, name: "", avatarUrl: null };

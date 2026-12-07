@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Ban, CalendarDays, CheckCircle2, ClipboardList, ExternalLink, Laptop, Loader2, MapPin, MoreHorizontal, Pencil, Send, Trash2, UserCheck } from "lucide-react";
+import { ArrowLeft, Ban, Phone, CalendarDays, CheckCircle2, ClipboardList, ExternalLink, Laptop, Loader2, MapPin, MoreHorizontal, Pencil, Send, Trash2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { PersonAvatar, useHoursFormat } from "@/components/coordinator/person";
@@ -48,6 +48,8 @@ export type StaffParticipant = {
   checkedInAt: string | null;
   hours: { value: number; status: HoursStatus } | null;
   own: boolean;
+  /** Only while the database allows it (public.organization_phones). */
+  phone: string | null;
 };
 
 type Tab = "participants" | "hours";
@@ -264,6 +266,14 @@ function ParticipantsTab({ project, participants }: { project: StaffProjectView;
                   </span>
                 </span>
               </span>
+              {row.phone ? (
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="hidden text-sm font-semibold whitespace-nowrap text-ink-secondary lg:inline">{row.phone}</span>
+                  <Button asChild size="icon" variant="secondary">
+                    <a href={`tel:${row.phone.replace(/[^\d+]/g, "")}`} aria-label={fill(t.personal.phone.call, { name: row.name })}><Phone /></a>
+                  </Button>
+                </span>
+              ) : null}
               {row.own ? null : row.status === "approved" && project.checkinOpen ? (
                 <Button size="sm" onClick={() => void change(row, "attended")} disabled={busyId !== null} aria-label={fill(copy.markLabel, { name: row.name })}>
                   {busyId === row.id ? <Loader2 className="animate-spin" /> : null}

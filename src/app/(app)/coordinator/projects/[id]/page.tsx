@@ -4,7 +4,7 @@ import { ProjectStaffView } from "@/components/coordinator/project-staff-view";
 import { requireStaff } from "@/lib/auth";
 import { almatyDayKey } from "@/lib/datetime";
 import { getServerDictionary } from "@/lib/i18n/server";
-import { getProjectApplications, getStaffProject } from "@/lib/queries/staff";
+import { getPhones, getProjectApplications, getStaffProject } from "@/lib/queries/staff";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerDictionary();
@@ -20,6 +20,7 @@ export default async function StaffProjectPage({ params, searchParams }: { param
   if (!project) notFound();
 
   const applications = await getProjectApplications(project.id, membership.organization.id);
+  const phones = await getPhones(membership.organization.id, applications.filter((row) => row.status === "approved" || row.status === "attended" || row.status === "completed").map((row) => row.volunteer.id));
   const participants = applications
     .filter((row) => row.status === "approved" || row.status === "attended" || row.status === "completed")
     .sort((a, b) => a.volunteer.name.localeCompare(b.volunteer.name))
@@ -31,6 +32,7 @@ export default async function StaffProjectPage({ params, searchParams }: { param
       checkedInAt: row.checkedInAt,
       hours: row.hours,
       own: row.volunteer.id === profile.id,
+      phone: phones.get(row.volunteer.id) ?? null,
     }));
   const total = project.counts.pending + project.counts.approved + project.counts.attended + project.counts.completed + project.counts.rejected;
   // Mirrors public.assert_mark_open: published or completed, and the Almaty start day has come.

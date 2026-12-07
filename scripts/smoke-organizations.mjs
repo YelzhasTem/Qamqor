@@ -910,6 +910,49 @@ try {
     assert.equal(own.public_profile, false, "the owner still sees their own hidden page");
   });
 
+  // Part 4: phone for staff ---------------------------------------------------------
+
+  await check("staff get a phone only for approved, attended or completed applicants of their organization", async () => {
+    const people = [];
+    for (const label of ["ph-pending", "ph-approved", "ph-rejected", "ph-cancelled", "ph-member"]) {
+      const person = await extraVolunteer(label);
+      assert.ifError((await admin.from("profiles").update({ phone: `+7700555${String(people.length).padStart(4, "0")}` }).eq("id", person.id)).error);
+      assert.ifError((await person.client.rpc("join_organization", { target: activeOrg })).error);
+      people.push(person);
+    }
+    const [pending, approved, rejected, cancelled, plainMember] = people;
+    const project = await staffProject(coordinator, coordinatorId, "phones", { startsInHours: 24, capacity: 5 });
+    await applyAs(pending, project);
+    const approvedApp = await applyAs(approved, project);
+    const rejectedApp = await applyAs(rejected, project);
+    const cancelledApp = await applyAs(cancelled, project);
+    assert.ifError((await setStatus(coordinator, [approvedApp, cancelledApp], "approved")).error);
+    assert.ifError((await setStatus(coordinator, [rejectedApp], "rejected")).error);
+    assert.equal((await cancelled.client.from("project_applications").delete().eq("id", cancelledApp).select("id")).data.length, 1);
+
+    const ids = people.map((person) => person.id);
+    const { data, error } = await coordinator.rpc("organization_phones", { target_org: activeOrg, person_ids: ids });
+    assert.ifError(error);
+    assert.deepEqual(data.map((row) => row.id), [approved.id], "pending, rejected, cancelled and plain members expose no phone");
+    assert.deepEqual(Object.keys(data[0]).sort(), ["id", "phone"], "no e-mail or anything else");
+    expectError(await foreign.client.rpc("organization_phones", { target_org: activeOrg, person_ids: ids }), "not_staff", "staff of another organization");
+    const { data: foreignOwn } = await foreign.client.rpc("organization_phones", { target_org: otherOrg, person_ids: ids });
+    assert.equal(foreignOwn.length, 0);
+    expectError(await plainMember.client.rpc("organization_phones", { target_org: activeOrg, person_ids: ids }), "not_staff", "a volunteer");
+    expectError(await anon.rpc("organization_phones", { target_org: activeOrg, person_ids: ids }), null, "anon");
+    const { data: row } = await coordinator.from("profiles").select("phone").eq("id", approved.id);
+    assert.equal(row.length, 0, "profiles stays readable by its owner only");
+  });
+
+  await check("no staff function returns an e-mail", async () => {
+    const { data: people } = await coordinator.rpc("organization_people", { target_org: activeOrg, person_ids: [member.id] });
+    const { data: volunteers } = await coordinator.rpc("organization_volunteers", { target_org: activeOrg, page_size: 5 });
+    for (const row of [...people, ...volunteers]) {
+      assert(!Object.keys(row).some((key) => key.includes("mail")), "no e-mail column");
+      assert(!Object.values(row).some((value) => typeof value === "string" && value.includes("@example.test")), "no e-mail value");
+    }
+  });
+
   // Part 4: consent ----------------------------------------------------------------
 
   await check("sign-up stores the consent time and version from the metadata; without it, no consent", async () => {

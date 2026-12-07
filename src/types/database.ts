@@ -536,6 +536,11 @@ isOneToOne: false
               "avatar_url": string,"confirmed_hours": number,"full_name": string,"id": string
             }[]
                            },
+"organization_phones":
+{ Args: { "person_ids": (string)[],"target_org": string }; Returns: {
+              "id": string,"phone": string
+            }[]
+                           },
 "organization_project_stats":
 { Args: { "target_org": string }; Returns: {
               "approved": number,"attended": number,"completed": number,"pending": number,"pending_hours": number,"project_id": string,"rejected": number

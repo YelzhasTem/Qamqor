@@ -325,7 +325,8 @@ async function staffMark(browser, projectId, name) {
   check('volunteer search finds one person', text.includes('Волонтёры · 1') && text.includes('Айгерим Сейткали'));
   await s1.page.getByRole('link', { name: /Айгерим Сейткали/ }).first().click(); await s1.page.waitForURL(/volunteers\/[0-9a-f-]{36}/); await s1.page.waitForLoadState('networkidle');
   text = await s1.page.locator('main').innerText();
-  check('volunteer page shows history and no contacts', text.includes('Заявки в проекты организации') && text.includes('Ярмарка вещей') && !/@demo\.qamqor\.test|\+7 ?700/.test(text));
+  // Part 4: an approved or attended participant's phone is shown; the e-mail never is.
+  check('volunteer page shows history and the phone, never the e-mail', text.includes('Заявки в проекты организации') && text.includes('Ярмарка вещей') && text.includes('Телефон') && /\+7 ?700/.test(text) && !/@demo\.qamqor\.test/.test(text));
   check('staff screens without console errors', s1.errors.length === 0, s1.errors.join(' | ').slice(0, 300));
   await s1.ctx.close();
 

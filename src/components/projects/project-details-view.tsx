@@ -259,6 +259,7 @@ function ApplyBar({
     content = (
       <div>
         {organization && !member ? <p className="mb-2.5 text-sm leading-5 text-ink-secondary">{fill(copy.joinNotice, { name: organization.name })}</p> : null}
+        <p className="mb-2.5 text-sm leading-5 text-ink-secondary">{t.personal.phone.beforeApply}</p>
         <Button size="lg" className="w-full" onClick={() => void apply()} disabled={busy}>
           {busy ? <Loader2 className="animate-spin" /> : null}
           {copy.apply}
