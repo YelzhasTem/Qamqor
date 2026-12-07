@@ -81,6 +81,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"hours_corrections": {
+                  Row: {
+                    "corrected_at": string,"corrected_by": string | null,"id": string,"new_hours": number,"old_hours": number,"project_id": string,"reason": string,"volunteer_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "corrected_at"?: string,"corrected_by"?: string | null,"id"?: string,"new_hours": number,"old_hours": number,"project_id": string,"reason": string,"volunteer_id": string
+                  }
+                  Update: {
+                    "corrected_at"?: string,"corrected_by"?: string | null,"id"?: string,"new_hours"?: number,"old_hours"?: number,"project_id"?: string,"reason"?: string,"volunteer_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "hours_corrections_corrected_by_fkey"
+      columns: ["corrected_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "hours_corrections_corrected_by_fkey"
+      columns: ["corrected_by"]
+isOneToOne: false
+      referencedRelation: "public_volunteer_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "hours_corrections_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project_public_stats"
+      referencedColumns: ["project_id"]
+    },{
+      foreignKeyName: "hours_corrections_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "hours_corrections_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "public_volunteer_projects"
+      referencedColumns: ["project_id"]
+    },{
+      foreignKeyName: "hours_corrections_volunteer_id_fkey"
+      columns: ["volunteer_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "hours_corrections_volunteer_id_fkey"
+      columns: ["volunteer_id"]
+isOneToOne: false
+      referencedRelation: "public_volunteer_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"organization_members": {
                   Row: {
                     "joined_at": string,"organization_id": string,"role": Database["public"]['Enums']["org_role"],"user_id": string
@@ -476,6 +532,9 @@ isOneToOne: false
       } },
 "complete_onboarding":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"correct_hours":
+{ Args: { "application_id": string,"new_hours": number,"reason": string }; Returns: number
                            },
 "delete_my_account":
 { Args: Record<PropertyKey, never>; Returns: undefined

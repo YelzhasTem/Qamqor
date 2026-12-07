@@ -126,12 +126,14 @@ export type StaffApplication = {
   volunteer: PersonSummary;
   experienceHours: number;
   hours: { value: number; status: HoursStatus } | null;
+  /** The latest correction of confirmed hours, if any (public.hours_corrections). */
+  correction: { at: string; reason: string } | null;
 };
 
-/** Every application of one project with names, experience and hours. */
+/** Every application of one project with names, experience, hours and corrections. */
 export async function getProjectApplications(projectId: string, organizationId: string): Promise<StaffApplication[]> {
   const supabase = await createClient();
-  const [{ data: applications }, { data: hours }] = await Promise.all([
+  const [{ data: applications }, { data: hours }, { data: corrections }] = await Promise.all([
     supabase
       .from("project_applications")
       .select("id, project_id, volunteer_id, status, applied_at, checked_in_at")
@@ -139,7 +141,17 @@ export async function getProjectApplications(projectId: string, organizationId: 
       .order("applied_at", { ascending: true })
       .limit(5000),
     supabase.from("volunteer_hours").select("volunteer_id, hours, status").eq("project_id", projectId).limit(5000),
+    supabase
+      .from("hours_corrections")
+      .select("volunteer_id, reason, corrected_at")
+      .eq("project_id", projectId)
+      .order("corrected_at", { ascending: false })
+      .limit(5000),
   ]);
+  const latestCorrection = new Map<string, { at: string; reason: string }>();
+  for (const row of corrections ?? []) {
+    if (!latestCorrection.has(row.volunteer_id)) latestCorrection.set(row.volunteer_id, { at: row.corrected_at, reason: row.reason });
+  }
   const ids = (applications ?? []).map((row) => row.volunteer_id);
   const people = await getPeople(organizationId, ids);
   const hoursByVolunteer = new Map((hours ?? []).map((row) => [row.volunteer_id, row]));
@@ -154,6 +166,7 @@ export async function getProjectApplications(projectId: string, organizationId: 
       volunteer: personOf(people, row.volunteer_id),
       experienceHours: people.get(row.volunteer_id)?.confirmedHours ?? 0,
       hours: hoursRow ? { value: Number(hoursRow.hours), status: hoursRow.status } : null,
+      correction: latestCorrection.get(row.volunteer_id) ?? null,
     };
   });
 }

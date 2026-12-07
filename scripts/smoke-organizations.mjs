@@ -1153,6 +1153,65 @@ try {
     expectError(await platformAdmin.client.rpc("admin_delete_volunteer_user", { target_user_id: crypto.randomUUID() }), "user_not_found", "unknown");
   });
 
+  // Part 4: correcting confirmed hours ------------------------------------------
+
+  const corrected = await extraVolunteer("corrected");
+  const correctedEvent = await staffProject(coordinator, coordinatorId, "corrected", { hours: 10 });
+  const correctedApp = await applyAs(corrected, correctedEvent);
+  assert.ifError((await setStatus(coordinator, [correctedApp], "approved")).error);
+  assert.ifError((await setStatus(coordinator, [correctedApp], "attended")).error);
+  const otherHead = await extraVolunteer("other-head");
+  assert.ifError((await platformAdmin.client.rpc("set_org_staff", { target_org: otherOrg, user_email: emailOf("other-head"), new_role: "head" })).error);
+  const achievementsOf = async (id) => {
+    const { data } = await admin.from("volunteer_achievements").select("achievements(required_hours)").eq("volunteer_id", id);
+    return data.map((row) => Number(row.achievements.required_hours)).sort((a, b) => a - b);
+  };
+
+  await check("correct_hours: only confirmed hours, only the head of the project's organization, with a reason of 5 characters or more", async () => {
+    expectError(await colleague.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: "Ошибка в табеле" }), "hours_not_confirmed", "attended, not confirmed");
+    assert.ifError((await coordinator.rpc("set_hours", { application_ids: [correctedApp], decision: "confirm" })).error);
+    assert.deepEqual(await achievementsOf(corrected.id), [1, 10]);
+    expectError(await coordinator.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: "Ошибка в табеле" }), "not_head", "coordinator");
+    expectError(await otherHead.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: "Ошибка в табеле" }), "application_not_found", "head of another organization");
+    expectError(await corrected.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: "Ошибка в табеле" }), "application_not_found", "the volunteer");
+    expectError(await anon.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: "Ошибка в табеле" }), null, "anon");
+    expectError(await colleague.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: " abc " }), "reason_too_short", "short reason");
+    expectError(await colleague.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 21, reason: "Ошибка в табеле" }), "hours_out_of_range", "above twice the hours");
+    const { error } = await colleague.client.from("hours_corrections").insert({ volunteer_id: corrected.id, project_id: correctedEvent, old_hours: 10, new_hours: 1, reason: "direct write" });
+    assert(error, "hours_corrections is written by correct_hours only");
+    const { data: hours } = await admin.from("volunteer_hours").select("hours, status").eq("project_id", correctedEvent).eq("volunteer_id", corrected.id).single();
+    assert.deepEqual([Number(hours.hours), hours.status], [10, "confirmed"]);
+  });
+
+  await check("correct_hours: totals, the certificate and achievements follow a lower and a higher amount; the volunteer and staff read the reason", async () => {
+    const lower = await colleague.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 6, reason: "Ушёл раньше на четыре часа" });
+    assert.ifError(lower.error);
+    assert.equal(Number(lower.data), 6);
+    assert.deepEqual(await achievementsOf(corrected.id), [1]);
+    assert.equal((await admin.from("certificates").select("id").eq("project_id", correctedEvent).eq("volunteer_id", corrected.id)).data.length, 1);
+    const higher = await colleague.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 12, reason: "Остался на уборку" });
+    assert.ifError(higher.error);
+    assert.equal(Number(higher.data), 12);
+    assert.deepEqual(await achievementsOf(corrected.id), [1, 10]);
+    const own = await corrected.client.from("hours_corrections").select("old_hours, new_hours, reason, corrected_by").eq("project_id", correctedEvent).order("corrected_at");
+    assert.deepEqual(own.data.map((row) => [Number(row.old_hours), Number(row.new_hours), row.reason, row.corrected_by]), [[10, 6, "Ушёл раньше на четыре часа", colleague.id], [6, 12, "Остался на уборку", colleague.id]]);
+    assert.equal((await coordinator.from("hours_corrections").select("id").eq("project_id", correctedEvent)).data.length, 2, "staff of the organization read it");
+    assert.equal((await otherHead.client.from("hours_corrections").select("id").eq("project_id", correctedEvent)).data.length, 0, "another organization does not");
+    assert.equal((await member.client.from("hours_corrections").select("id").eq("project_id", correctedEvent)).data.length, 0, "another volunteer does not");
+  });
+
+  await check("correct_hours with 0 cancels: hours rejected, application back to attended, certificate and achievements removed", async () => {
+    const cancelled = await colleague.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 0, reason: "Не был на мероприятии" });
+    assert.ifError(cancelled.error);
+    assert.equal(Number(cancelled.data), 0);
+    const { data: hours } = await admin.from("volunteer_hours").select("status").eq("project_id", correctedEvent).eq("volunteer_id", corrected.id).single();
+    assert.equal(hours.status, "rejected");
+    assert.equal((await statusOf(correctedApp)).status, "attended");
+    assert.equal((await admin.from("certificates").select("id").eq("project_id", correctedEvent).eq("volunteer_id", corrected.id)).data.length, 0);
+    assert.deepEqual(await achievementsOf(corrected.id), []);
+    expectError(await colleague.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 3, reason: "Ещё раз исправить" }), "hours_not_confirmed", "after cancelling");
+  });
+
   for (const name of results) console.log(`  ok  ${name}`);
   console.log(`Organization access checks passed (${results.length}).`);
 } finally {

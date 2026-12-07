@@ -31,6 +31,7 @@ export default async function StaffProjectPage({ params, searchParams }: { param
       status: row.status,
       checkedInAt: row.checkedInAt,
       hours: row.hours,
+      correction: row.correction,
       own: row.volunteer.id === profile.id,
       phone: phones.get(row.volunteer.id) ?? null,
     }));
@@ -57,6 +58,7 @@ export default async function StaffProjectPage({ params, searchParams }: { param
         checkinOpen,
       }}
       participants={participants}
+      isHead={membership.role === "head"}
       initialTab={tab === "hours" ? "hours" : "participants"}
     />
   );

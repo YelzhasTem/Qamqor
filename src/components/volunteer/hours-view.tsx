@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Award, Clock3, Download, FileBadge2, Medal } from "lucide-react";
+import { Award, Clock3, Download, FileBadge2, Medal, Pencil } from "lucide-react";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { OrganizationAvatar } from "@/components/organizations/organization-avatar";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -20,7 +20,7 @@ export type HoursData = {
   earnedAchievements: Achievement[];
   nextAchievement: Achievement | null;
   certificates: { id: string; url: string; title: string; date: string }[];
-  history: { id: string; title: string; organizationName: string | null; date: string; hours: number; status: string }[];
+  history: { id: string; title: string; organizationName: string | null; date: string; hours: number; status: string; corrected: boolean }[];
 };
 
 /** Achievement titles live in the database in Russian; the dictionary has all three languages. */
@@ -136,7 +136,10 @@ export function HoursView({ data }: { data: HoursData }) {
                 <span className="shrink-0 font-extrabold">{hours(entry.hours)}</span>
               </div>
               <p className="mt-1 text-sm text-ink-secondary">{[entry.organizationName, formatDate(entry.date, locale, "full")].filter(Boolean).join(" · ")}</p>
-              <StatusBadge kind="hours" status={entry.status} className="mt-2.5" />
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <StatusBadge kind="hours" status={entry.status} />
+                {entry.corrected ? <span className="inline-flex items-center gap-1 text-sm font-semibold text-ink-secondary"><Pencil aria-hidden="true" className="size-3.5" />{t.personal.corrections.byOrganization}</span> : null}
+              </div>
             </li>
           ))}
         </ul>
