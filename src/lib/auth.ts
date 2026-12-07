@@ -33,7 +33,8 @@ export async function requireRole(role: UserRole) {
   return profile;
 }
 
-export type StaffRole = "coordinator" | "head";
+/** The database calls the organization coordinator `head`; it is the only staff role. */
+export type StaffRole = "head";
 
 export type StaffMembership = {
   role: StaffRole;
@@ -41,9 +42,10 @@ export type StaffMembership = {
 };
 
 /**
- * The caller's staff membership (coordinator or head) with its organization,
- * or null. A person is staff in at most one organization; a hidden
- * organization gives no staff rights (public.is_org_staff), so it is ignored.
+ * The caller's organization coordinator membership (role head) with its
+ * organization, or null. A person is organization coordinator in at most one
+ * organization; a hidden organization gives no rights (public.is_org_staff),
+ * so it is ignored. Project coordinators are volunteers and have none.
  */
 export const getStaffMembership = cache(async (): Promise<StaffMembership | null> => {
   const user = await getCurrentUser();
@@ -53,18 +55,18 @@ export const getStaffMembership = cache(async (): Promise<StaffMembership | null
     .from("organization_members")
     .select("role, organizations(id, name, summary, logo_url, status)")
     .eq("user_id", user.id)
-    .in("role", ["coordinator", "head"])
+    .eq("role", "head")
     .maybeSingle();
   const organization = data?.organizations;
   if (!data || !organization || organization.status !== "active") return null;
   return {
-    role: data.role as StaffRole,
+    role: "head",
     organization: { id: organization.id, name: organization.name, summary: organization.summary, logoUrl: organization.logo_url },
   };
 });
 
 /**
- * True when the caller is a coordinator or head of an organization that the
+ * True when the caller is an organization coordinator of an organization that the
  * platform admin has hidden: the membership row is readable (own row) but the
  * organization is not (organizations_read_active), so it comes back empty.
  */
@@ -76,15 +78,16 @@ export const hasHiddenStaffOrganization = cache(async (): Promise<boolean> => {
     .from("organization_members")
     .select("role, organizations(status)")
     .eq("user_id", user.id)
-    .in("role", ["coordinator", "head"])
+    .eq("role", "head")
     .maybeSingle();
   return Boolean(data && (!data.organizations || data.organizations.status !== "active"));
 });
 
 /**
- * For staff pages and actions: the profile and the staff membership. An admin
- * is sent to the admin screens; anyone else without a membership to /dashboard
- * (where a coordinator without an organization gets a calm explanation).
+ * For organization coordinator pages and actions: the profile and the
+ * membership. An admin is sent to the admin screens; anyone else without a
+ * membership to /dashboard (where a coordinator account without an
+ * organization gets a calm explanation).
  */
 export async function requireStaff() {
   const profile = await getCurrentProfile();

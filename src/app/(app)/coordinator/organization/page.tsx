@@ -21,14 +21,13 @@ export default async function StaffOrganizationPage() {
       .from("organization_members")
       .select("user_id, role")
       .eq("organization_id", organization.id)
-      .in("role", ["head", "coordinator"]),
+      .eq("role", "head"),
   ]);
   const people = await getPeople(organization.id, (team ?? []).map((row) => row.user_id));
   const totals = summary?.[0];
 
   return (
     <OrganizationView
-      isHead={membership.role === "head"}
       organization={{ name: organization.name, summary: organization.summary, logoUrl: organization.logoUrl }}
       totals={{
         volunteers: Number(totals?.volunteers ?? 0),
@@ -38,11 +37,10 @@ export default async function StaffOrganizationPage() {
       team={(team ?? [])
         .map((row) => ({
           id: row.user_id,
-          role: row.role === "head" ? ("head" as const) : ("coordinator" as const),
           name: people.get(row.user_id)?.name ?? "",
           avatarUrl: people.get(row.user_id)?.avatarUrl ?? null,
         }))
-        .sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === "head" ? -1 : 1))}
+        .sort((a, b) => a.name.localeCompare(b.name))}
     />
   );
 }

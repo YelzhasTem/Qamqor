@@ -9,7 +9,6 @@ import { FormField } from "@/components/forms/form-field";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { ConfirmSheet } from "@/components/shared/confirm-sheet";
 import { FormMessage } from "@/components/shared/form-message";
-import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { appointStaffAction, removeStaffAction } from "@/lib/actions/admin";
@@ -27,7 +26,6 @@ export function TeamBlock({ organizationId, team }: { organizationId: string; te
   const [removing, setRemoving] = useState<TeamMember | null>(null);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"head" | "coordinator">("coordinator");
   const [error, setError] = useState<string>();
 
   async function remove(member: TeamMember) {
@@ -52,7 +50,7 @@ export function TeamBlock({ organizationId, team }: { organizationId: string; te
     }
     setError(undefined);
     setBusy(true);
-    const result = await appointStaffAction(organizationId, { email: value, role });
+    const result = await appointStaffAction(organizationId, { email: value });
     setBusy(false);
     if (!result.success) {
       setError(errorText(result.error, t));
@@ -100,13 +98,6 @@ export function TeamBlock({ organizationId, team }: { organizationId: string; te
           />
           <p id="appoint-email-hint" className="text-sm leading-5 text-ink-secondary">{copy.emailHint}</p>
         </FormField>
-        <SegmentedControl
-          label={copy.role}
-          value={role}
-          options={[{ value: "head", label: t.admin.roles.head }, { value: "coordinator", label: t.admin.roles.coordinator }]}
-          onChange={setRole}
-          className="w-full sm:w-fit"
-        />
         <FormMessage message={error} />
         <Button type="submit" disabled={busy} className="w-full sm:w-fit">
           {busy ? <Loader2 className="animate-spin" /> : null}

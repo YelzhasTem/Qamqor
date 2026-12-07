@@ -4,7 +4,7 @@ import { ProjectStaffView } from "@/components/coordinator/project-staff-view";
 import { requireStaff } from "@/lib/auth";
 import { almatyDayKey } from "@/lib/datetime";
 import { getServerDictionary } from "@/lib/i18n/server";
-import { getPhones, getProjectApplications, getStaffProject } from "@/lib/queries/staff";
+import { getProjectApplications, getProjectPhones, getStaffProject } from "@/lib/queries/staff";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerDictionary();
@@ -19,8 +19,7 @@ export default async function StaffProjectPage({ params, searchParams }: { param
   const project = await getStaffProject(id, membership.organization.id);
   if (!project) notFound();
 
-  const applications = await getProjectApplications(project.id, membership.organization.id);
-  const phones = await getPhones(membership.organization.id, applications.filter((row) => row.status === "approved" || row.status === "attended" || row.status === "completed").map((row) => row.volunteer.id));
+  const [applications, phones] = await Promise.all([getProjectApplications(project.id), getProjectPhones(project.id)]);
   const participants = applications
     .filter((row) => row.status === "approved" || row.status === "attended" || row.status === "completed")
     .sort((a, b) => a.volunteer.name.localeCompare(b.volunteer.name))

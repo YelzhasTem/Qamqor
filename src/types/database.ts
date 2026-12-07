@@ -253,6 +253,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"project_coordinators": {
+                  Row: {
+                    "assigned_at": string,"assigned_by": string | null,"project_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assigned_at"?: string,"assigned_by"?: string | null,"project_id": string,"user_id": string
+                  }
+                  Update: {
+                    "assigned_at"?: string,"assigned_by"?: string | null,"project_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_coordinators_assigned_by_fkey"
+      columns: ["assigned_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_coordinators_assigned_by_fkey"
+      columns: ["assigned_by"]
+isOneToOne: false
+      referencedRelation: "public_volunteer_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_coordinators_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project_public_stats"
+      referencedColumns: ["project_id"]
+    },{
+      foreignKeyName: "project_coordinators_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_coordinators_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "public_volunteer_projects"
+      referencedColumns: ["project_id"]
+    },{
+      foreignKeyName: "project_coordinators_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_coordinators_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "public_volunteer_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"project_whatsapp_groups": {
                   Row: {
                     "created_at": string,"project_id": string,"updated_at": string,"whatsapp_group_url": string
@@ -469,7 +525,7 @@ isOneToOne: false
                            },
 "admin_list_users":
 { Args: Record<PropertyKey, never>; Returns: {
-              "avatar_url": string,"created_at": string,"email": string,"full_name": string,"id": string,"org_role": Database["public"]['Enums']["org_role"],"organization_id": string,"organization_name": string,"role": Database["public"]['Enums']["user_role"]
+              "avatar_url": string,"coordinated_projects": number,"created_at": string,"email": string,"full_name": string,"id": string,"org_role": Database["public"]['Enums']["org_role"],"organization_id": string,"organization_name": string,"role": Database["public"]['Enums']["user_role"]
             }[]
                            },
 "admin_organization_team":
@@ -505,6 +561,9 @@ isOneToOne: false
                            },
 "assert_mark_open":
 { Args: { "project_row": Omit<Database["public"]['Tables']["projects"]['Row'], Database["public"]['Tables']["projects"]['ComputedFields']> }; Returns: undefined
+                           },
+"assign_project_coordinator":
+{ Args: { "target_project": string,"target_user": string }; Returns: undefined
                            },
 "check_in":
 { Args: { "code": string }; Returns: Database["public"]['CompositeTypes']["checkin_result"]
@@ -572,6 +631,9 @@ isOneToOne: false
 "is_org_staff":
 { Args: { "target_org": string,"target_user"?: string }; Returns: boolean
                            },
+"is_project_coordinator":
+{ Args: { "target_project": string }; Returns: boolean
+                           },
 "is_staff_anywhere":
 { Args: { "target_user"?: string }; Returns: boolean
                            },
@@ -593,6 +655,11 @@ isOneToOne: false
       } },
 "leave_organization":
 { Args: { "target": string }; Returns: number
+                           },
+"managed_project_stats":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "access": string,"approved": number,"attended": number,"completed": number,"pending": number,"pending_hours": number,"project_id": string,"rejected": number
+            }[]
                            },
 "manages_project":
 { Args: { "target_project": string,"target_user"?: string }; Returns: boolean
@@ -628,6 +695,17 @@ isOneToOne: false
 "owns_project":
 { Args: { "target_project_id": string,"user_id"?: string }; Returns: boolean
                            },
+"project_access":
+{ Args: { "target_project": string }; Returns: string
+                           },
+"project_access_for":
+{ Args: { "target_project": string,"target_user": string }; Returns: string
+                           },
+"project_coordinators_of":
+{ Args: { "project_ids": (string)[] }; Returns: {
+              "assigned_at": string,"avatar_url": string,"full_name": string,"project_id": string,"user_id": string
+            }[]
+                           },
 "project_has_applications":
 { Args: { "target_project": string }; Returns: boolean
                            },
@@ -636,6 +714,16 @@ isOneToOne: false
                            },
 "project_not_ended":
 { Args: { "target_project": string }; Returns: boolean
+                           },
+"project_people":
+{ Args: { "target_project": string }; Returns: {
+              "avatar_url": string,"confirmed_hours": number,"full_name": string,"id": string
+            }[]
+                           },
+"project_phones":
+{ Args: { "target_project": string }; Returns: {
+              "id": string,"phone": string
+            }[]
                            },
 "remove_org_staff":
 { Args: { "target_org": string,"target_user": string }; Returns: undefined
@@ -648,6 +736,9 @@ isOneToOne: false
                            },
 "set_org_staff":
 { Args: { "new_role": Database["public"]['Enums']["org_role"],"target_org": string,"user_email": string }; Returns: string
+                           },
+"unassign_project_coordinator":
+{ Args: { "target_project": string,"target_user": string }; Returns: undefined
                            },
 "volunteer_feed":
 { Args: { "page_offset"?: number,"page_size"?: number,"scope"?: string }; Returns: {

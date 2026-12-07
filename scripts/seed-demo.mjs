@@ -74,11 +74,11 @@ const organizations = [
 const staff = [
   { email: `admin@${DEMO_DOMAIN}`, fullName: "Сауле Демо-Администратор", profileRole: "admin" },
   { email: `head.help@${DEMO_DOMAIN}`, fullName: "Бауыржан Әлиев", profileRole: "coordinator", org: "help", orgRole: "head" },
-  { email: `coordinator.help@${DEMO_DOMAIN}`, fullName: "Айжан Токтарова", profileRole: "coordinator", org: "help", orgRole: "coordinator" },
+  { email: `coordinator.help@${DEMO_DOMAIN}`, fullName: "Айжан Токтарова", profileRole: "volunteer", org: "help", orgRole: "volunteer" },
   { email: `head.eco@${DEMO_DOMAIN}`, fullName: "Жанна Мусина", profileRole: "coordinator", org: "eco", orgRole: "head" },
-  { email: `coordinator.eco@${DEMO_DOMAIN}`, fullName: "Ринат Хамитов", profileRole: "coordinator", org: "eco", orgRole: "coordinator" },
+  { email: `coordinator.eco@${DEMO_DOMAIN}`, fullName: "Ринат Хамитов", profileRole: "volunteer", org: "eco", orgRole: "volunteer" },
   { email: `head.animals@${DEMO_DOMAIN}`, fullName: "Серік Байтұрсынов", profileRole: "coordinator", org: "animals", orgRole: "head" },
-  { email: `coordinator.animals@${DEMO_DOMAIN}`, fullName: "Лейла Ахмедова", profileRole: "coordinator", org: "animals", orgRole: "coordinator" },
+  { email: `coordinator.animals@${DEMO_DOMAIN}`, fullName: "Лейла Ахмедова", profileRole: "volunteer", org: "animals", orgRole: "volunteer" },
 ];
 
 const volunteerNames = [
@@ -223,7 +223,8 @@ async function main() {
     }
   }
 
-  const coordinatorOf = (key) => ids[`coordinator.${key}@${DEMO_DOMAIN}`];
+  // Projects are created, and hours confirmed, by the organization coordinator.
+  const headOf = (key) => ids[`head.${key}@${DEMO_DOMAIN}`];
 
   // Today's project runs 09:00-19:00 Almaty time. When the seed runs outside
   // those hours, it starts or ends on the nearest full hour that keeps it
@@ -300,7 +301,7 @@ async function main() {
 
   const projectIds = {};
   for (const project of projects) {
-    const coordinatorId = coordinatorOf(project.org);
+    const coordinatorId = headOf(project.org);
     // Past projects are created as running projects first so the existing
     // application trigger accepts their applications, then moved to the past.
     const isPast = project.kind === "past";
@@ -406,7 +407,7 @@ async function main() {
         volunteer_id: application.volunteerId,
         project_id: projectIds[application.projectKey],
         hours: application.hours,
-        confirmed_by: status === "pending" ? null : coordinatorOf(project.org),
+        confirmed_by: status === "pending" ? null : headOf(project.org),
         status,
       }, { onConflict: "volunteer_id,project_id" }),
       `hours ${application.projectKey}`,

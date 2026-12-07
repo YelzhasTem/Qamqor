@@ -280,12 +280,12 @@ const ru = {
     organization: "Организация",
   },
   errors: {
-    not_staff: "Это доступно только команде организации.",
+    not_staff: "Это доступно только координаторам организации.",
     application_not_found: "Заявка не найдена.",
     invalid_transition: "Так изменить статус заявки нельзя.",
     mixed_projects: "Выберите заявки одного проекта.",
     own_application: "Свою заявку решает другой координатор.",
-    checkin_not_found: "Код не найден или относится к другой организации",
+    checkin_not_found: "Код не найден или относится к другому проекту",
     checkin_too_early: "Событие ещё не началось",
     checkin_closed: "Событие завершено или отменено",
     hours_not_offered: "Этот проект не начисляет волонтёрские часы.",
@@ -297,6 +297,9 @@ const ru = {
     project_has_applications: "У проекта есть заявки: его можно только отменить.",
     project_not_found: "Проект не найден.",
     whatsapp_required: "Перед публикацией добавьте ссылку на группу WhatsApp.",
+    field_not_allowed: "Это поле меняет координатор организации.",
+    capacity_below_taken: "Меньше, чем уже занято мест, поставить нельзя.",
+    not_assigned: "Этот человек не координатор этого проекта.",
   },} as const;
 
 type CoordinatorCopy = DictionaryShape<typeof ru>;
@@ -575,12 +578,12 @@ const kk: CoordinatorCopy = {
     organization: "Ұйым",
   },
   errors: {
-    not_staff: "Бұл тек ұйым командасына қолжетімді.",
+    not_staff: "Бұл тек ұйым үйлестірушілеріне қолжетімді.",
     application_not_found: "Өтінім табылмады.",
     invalid_transition: "Өтінім мәртебесін бұлай өзгертуге болмайды.",
     mixed_projects: "Бір жобаның өтінімдерін таңдаңыз.",
     own_application: "Өз өтініміңізді басқа үйлестіруші шешеді.",
-    checkin_not_found: "Код табылмады немесе басқа ұйымға тиесілі",
+    checkin_not_found: "Код табылмады немесе басқа жобаға тиесілі",
     checkin_too_early: "Іс-шара әлі басталған жоқ",
     checkin_closed: "Іс-шара аяқталды немесе тоқтатылды",
     hours_not_offered: "Бұл жоба еріктілік сағаттарын бермейді.",
@@ -592,6 +595,9 @@ const kk: CoordinatorCopy = {
     project_has_applications: "Жобада өтінімдер бар: оны тек тоқтатуға болады.",
     project_not_found: "Жоба табылмады.",
     whatsapp_required: "Жарияламас бұрын WhatsApp тобының сілтемесін қосыңыз.",
+    field_not_allowed: "Бұл өрісті ұйым үйлестірушісі өзгертеді.",
+    capacity_below_taken: "Орын санын бос емес орындар санынан аз қоюға болмайды.",
+    not_assigned: "Бұл адам осы жобаның үйлестірушісі емес.",
   },};
 
 const en: CoordinatorCopy = {
@@ -868,12 +874,12 @@ const en: CoordinatorCopy = {
     organization: "Organization",
   },
   errors: {
-    not_staff: "Only the organization's team can do this.",
+    not_staff: "Only organization coordinators can do this.",
     application_not_found: "Application not found.",
     invalid_transition: "This status change is not possible.",
     mixed_projects: "Select applications of one project.",
     own_application: "Another coordinator decides on your own application.",
-    checkin_not_found: "Code not found or it belongs to another organization",
+    checkin_not_found: "Code not found or it belongs to another project",
     checkin_too_early: "The event has not started yet",
     checkin_closed: "The event is over or cancelled",
     hours_not_offered: "This project does not award volunteer hours.",
@@ -885,6 +891,9 @@ const en: CoordinatorCopy = {
     project_has_applications: "This project has applications: it can only be cancelled.",
     project_not_found: "Project not found.",
     whatsapp_required: "Add the WhatsApp group link before publishing.",
+    field_not_allowed: "Only an organization coordinator changes this field.",
+    capacity_below_taken: "Places cannot go below the places already taken.",
+    not_assigned: "This person is not a coordinator of this project.",
   },};
 
 export const coordinator = { ru, kk, en };

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole, requireStaff } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { toErrorCode } from "@/lib/errors";
 import { SLUG_PATTERN } from "@/lib/slug";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +11,8 @@ import type { ActionResult } from "@/lib/actions/profile";
 
 // Every action returns a stable error code (src/lib/errors.ts), never a raw
 // message. The database decides who may do what: the organization policies
-// for admins, set_org_staff and remove_org_staff for teams.
+// for admins, set_org_staff and remove_org_staff for organization coordinators
+// (platform admins only).
 
 const organizationSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -69,21 +70,21 @@ export async function setOrganizationStatusAction(id: string, status: "active" |
   return { success: true };
 }
 
-const staffSchema = z.object({ email: z.string().trim().min(3).max(320), role: z.enum(["head", "coordinator"]) });
+const staffSchema = z.object({ email: z.string().trim().min(3).max(320) });
 
-/** Admin: appoint a head or a coordinator of any organization by e-mail. */
+/** Admin: appoint an organization coordinator (role head) of any organization by e-mail. */
 export async function appointStaffAction(organizationId: string, input: unknown): Promise<ActionResult> {
   await requireRole("admin");
   const parsed = staffSchema.safeParse(input);
   if (!uuid.safeParse(organizationId).success || !parsed.success) return { success: false, error: "invalid_input" };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("set_org_staff", { target_org: organizationId, user_email: parsed.data.email, new_role: parsed.data.role });
+  const { error } = await supabase.rpc("set_org_staff", { target_org: organizationId, user_email: parsed.data.email, new_role: "head" });
   if (error) return { success: false, error: toErrorCode(error) };
   revalidateAdmin(organizationId);
   return { success: true };
 }
 
-/** Admin: remove anyone of the team; they become a volunteer member again. */
+/** Admin: remove an organization coordinator; they become a volunteer member again. */
 export async function removeStaffAction(organizationId: string, userId: string): Promise<ActionResult> {
   await requireRole("admin");
   if (!uuid.safeParse(organizationId).success || !uuid.safeParse(userId).success) return { success: false, error: "invalid_input" };
@@ -91,29 +92,6 @@ export async function removeStaffAction(organizationId: string, userId: string):
   const { error } = await supabase.rpc("remove_org_staff", { target_org: organizationId, target_user: userId });
   if (error) return { success: false, error: toErrorCode(error) };
   revalidateAdmin(organizationId);
-  return { success: true };
-}
-
-/** Head: add a coordinator of their own organization by e-mail. */
-export async function headAddCoordinatorAction(email: string): Promise<ActionResult> {
-  const { membership } = await requireStaff();
-  const parsed = staffSchema.safeParse({ email, role: "coordinator" });
-  if (!parsed.success) return { success: false, error: "invalid_input" };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("set_org_staff", { target_org: membership.organization.id, user_email: parsed.data.email, new_role: "coordinator" });
-  if (error) return { success: false, error: toErrorCode(error) };
-  revalidatePath("/coordinator/organization");
-  return { success: true };
-}
-
-/** Head: remove a coordinator of their own organization. */
-export async function headRemoveCoordinatorAction(userId: string): Promise<ActionResult> {
-  const { membership } = await requireStaff();
-  if (!uuid.safeParse(userId).success) return { success: false, error: "invalid_input" };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("remove_org_staff", { target_org: membership.organization.id, target_user: userId });
-  if (error) return { success: false, error: toErrorCode(error) };
-  revalidatePath("/coordinator/organization");
   return { success: true };
 }
 
