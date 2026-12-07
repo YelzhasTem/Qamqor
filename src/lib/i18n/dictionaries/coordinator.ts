@@ -167,7 +167,6 @@ const ru = {
     declineLabel: "Не подтверждать часы: {name}",
     confirmedToast: "Часы подтверждены: {count}",
     declinedToast: "Часы не подтверждены: {name}",
-    hoursNote: "После подтверждения волонтёр получает часы и сертификат. Изменить подтверждённые часы пока нельзя.",
     noHours: "Пока никто не отмечен",
     manage: "Управлять проектом",
     actions: "Действия с проектом",
@@ -269,7 +268,7 @@ const ru = {
     events: "Событий проведено",
     hours: "Подтверждённых часов",
     team: "Команда",
-    contactAdmin: "Чтобы изменить данные организации или состав команды, напишите администратору платформы.",
+    contactAdmin: "Чтобы изменить данные организации, напишите администратору платформы.",
     roles: { coordinator: "Координатор", head: "Руководитель" },
   },
   more: {
@@ -279,9 +278,6 @@ const ru = {
   },
   profile: {
     organization: "Организация",
-  },
-  admin: {
-    roleNotice: "Смена роли здесь не делает человека сотрудником организации: команды организаций назначаются отдельно.",
   },
   errors: {
     not_staff: "Это доступно только команде организации.",
@@ -332,8 +328,8 @@ const kk: CoordinatorCopy = {
     hours: "{count} сағ",
     forDate: "{date} күнге",
     places: { one: "{total} орынның {free} бос", few: "{total} орынның {free} бос", many: "{total} орынның {free} бос", other: "{total} орынның {free} бос" },
-    checkedInAt: "{time}-де белгіленді",
-    alreadyCheckedInAt: "{time}-де белгіленіп қойған",
+    checkedInAt: "Белгіленген уақыты: {time}",
+    alreadyCheckedInAt: "Бұрын белгіленген, уақыты: {time}",
     waiting: "Белгілеуді күтуде",
     noShow: "Келмеді",
     createProject: "Жоба құру",
@@ -409,8 +405,8 @@ const kk: CoordinatorCopy = {
     insecureTitle: "http арқылы камера қолжетімсіз",
     insecureText: "Браузер камераны тек https арқылы ашылған бетте қосады. Қосымшаны қорғалған мекенжаймен ашыңыз немесе қатысушыларды қолмен белгілеңіз.",
     participants: "Қатысушылар тізімі",
-    checkedIn: "{time}-де белгіленді",
-    already: "{time}-де белгіленіп қойған",
+    checkedIn: "Белгіленген уақыты: {time}",
+    already: "Бұрын белгіленген, уақыты: {time}",
     tooEarly: "Іс-шара әлі басталған жоқ",
     tooEarlyDate: "Іс-шара {date} басталады",
     closed: "Іс-шара аяқталды немесе тоқтатылды",
@@ -466,7 +462,6 @@ const kk: CoordinatorCopy = {
     declineLabel: "Сағатты растамау: {name}",
     confirmedToast: "Сағаттар расталды: {count}",
     declinedToast: "Сағаттар расталмады: {name}",
-    hoursNote: "Растағаннан кейін ерікті сағат пен сертификат алады. Расталған сағаттарды әзірге өзгертуге болмайды.",
     noHours: "Әзірге ешкім белгіленбеген",
     manage: "Жобаны басқару",
     actions: "Жобамен әрекеттер",
@@ -568,7 +563,7 @@ const kk: CoordinatorCopy = {
     events: "Өткізілген іс-шара",
     hours: "Расталған сағат",
     team: "Команда",
-    contactAdmin: "Ұйым деректерін немесе команда құрамын өзгерту үшін платформа әкімшісіне жазыңыз.",
+    contactAdmin: "Ұйым деректерін өзгерту үшін платформа әкімшісіне жазыңыз.",
     roles: { coordinator: "Үйлестіруші", head: "Басшы" },
   },
   more: {
@@ -578,9 +573,6 @@ const kk: CoordinatorCopy = {
   },
   profile: {
     organization: "Ұйым",
-  },
-  admin: {
-    roleNotice: "Мұнда рөлді өзгерту адамды ұйым қызметкері етпейді: ұйым командалары бөлек тағайындалады.",
   },
   errors: {
     not_staff: "Бұл тек ұйым командасына қолжетімді.",
@@ -763,7 +755,6 @@ const en: CoordinatorCopy = {
     declineLabel: "Do not confirm hours: {name}",
     confirmedToast: "Hours confirmed: {count}",
     declinedToast: "Hours not confirmed: {name}",
-    hoursNote: "After confirmation the volunteer receives the hours and a certificate. Confirmed hours cannot be changed yet.",
     noHours: "Nobody has been checked in yet",
     manage: "Manage project",
     actions: "Project actions",
@@ -865,7 +856,7 @@ const en: CoordinatorCopy = {
     events: "Events held",
     hours: "Confirmed hours",
     team: "Team",
-    contactAdmin: "To change the organization's details or its team, write to the platform administrator.",
+    contactAdmin: "To change the organization's details, write to the platform admin.",
     roles: { coordinator: "Coordinator", head: "Head" },
   },
   more: {
@@ -875,9 +866,6 @@ const en: CoordinatorCopy = {
   },
   profile: {
     organization: "Organization",
-  },
-  admin: {
-    roleNotice: "Changing the role here does not make anyone staff of an organization: organization teams are assigned separately.",
   },
   errors: {
     not_staff: "Only the organization's team can do this.",

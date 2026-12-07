@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { isCoordinatorRole, type UserRole } from "@/types/roles";
+import type { UserRole } from "@/types/roles";
 
 export const getCurrentUser = cache(async () => {
   const supabase = await createClient();
@@ -28,8 +28,8 @@ export async function requireUser() {
 export async function requireRole(role: UserRole) {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/auth/login");
-  const hasRole = role === "coordinator" ? isCoordinatorRole(profile.role) : profile.role === role;
-  if (!hasRole) redirect("/dashboard");
+  // Only the admin screens use this; staff pages use requireStaff (the membership).
+  if (profile.role !== role) redirect("/dashboard");
   return profile;
 }
 
@@ -64,6 +64,24 @@ export const getStaffMembership = cache(async (): Promise<StaffMembership | null
 });
 
 /**
+ * True when the caller is a coordinator or head of an organization that the
+ * platform admin has hidden: the membership row is readable (own row) but the
+ * organization is not (organizations_read_active), so it comes back empty.
+ */
+export const hasHiddenStaffOrganization = cache(async (): Promise<boolean> => {
+  const user = await getCurrentUser();
+  if (!user) return false;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("organization_members")
+    .select("role, organizations(status)")
+    .eq("user_id", user.id)
+    .in("role", ["coordinator", "head"])
+    .maybeSingle();
+  return Boolean(data && (!data.organizations || data.organizations.status !== "active"));
+});
+
+/**
  * For staff pages and actions: the profile and the staff membership. An admin
  * is sent to the admin screens; anyone else without a membership to /dashboard
  * (where a coordinator without an organization gets a calm explanation).
@@ -72,6 +90,6 @@ export async function requireStaff() {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/auth/login");
   const membership = await getStaffMembership();
-  if (!membership) redirect(profile.role === "admin" ? "/admin/users" : "/dashboard");
+  if (!membership) redirect(profile.role === "admin" ? "/admin/organizations" : "/dashboard");
   return { profile, membership };
 }

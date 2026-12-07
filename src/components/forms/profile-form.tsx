@@ -55,7 +55,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       </FormField>
       <FormField id="profile-phone" label={copy.phone} error={errors.phone?.message}>
         <Input id="profile-phone" type="tel" autoComplete="tel" placeholder="+7 700 000 00 00" aria-describedby="profile-phone-hint" {...register("phone")} {...fieldA11y("profile-phone", errors.phone?.message)} />
-        <p id="profile-phone-hint" className="text-sm leading-5 text-ink-secondary">{copy.phonePrivacy}</p>
+        <p id="profile-phone-hint" className="text-sm leading-5 text-ink-secondary">{t.personal.phone.profileHint}</p>
       </FormField>
       <FormField id="profile-bio" label={copy.bio} error={errors.bio?.message}>
         <Textarea id="profile-bio" placeholder={copy.bioPlaceholder} {...register("bio")} {...fieldA11y("profile-bio", errors.bio?.message)} />

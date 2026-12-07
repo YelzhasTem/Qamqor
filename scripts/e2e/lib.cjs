@@ -1,14 +1,6 @@
-// Playwright is not a project dependency: use a local install if there is one,
-// otherwise the global one (npm install -g playwright).
-function loadPlaywright() {
-  try {
-    return require('playwright');
-  } catch {
-    const root = require('child_process').execSync('npm root -g').toString().trim();
-    return require(require('path').join(root, 'playwright'));
-  }
-}
-const { chromium } = loadPlaywright();
+// Playwright is a devDependency (npm ci installs it). Browsers come from
+// `npx playwright install chromium` or PLAYWRIGHT_BROWSERS_PATH.
+const { chromium } = require('playwright');
 const BASE = 'http://localhost:3000';
 const { demoPassword } = require('../lib/demo-password.cjs');
 // The shared local demo password, read from docs/DEMO.md or DEMO_PASSWORD.

@@ -9,7 +9,7 @@ export const ORGANIZATION_PICKER_PATH = "/organizations";
  */
 export function postSignInPath(onboardedAt: string | null | undefined, next?: string | null) {
   const destination = safeRedirect(next);
-  if (onboardedAt || destination.startsWith("/auth/")) return destination;
+  if (onboardedAt || destination.startsWith("/auth/") || destination.startsWith(ORGANIZATION_PICKER_PATH)) return destination;
   return destination === "/dashboard"
     ? ORGANIZATION_PICKER_PATH
     : `${ORGANIZATION_PICKER_PATH}?next=${encodeURIComponent(destination)}`;

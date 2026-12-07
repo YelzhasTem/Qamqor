@@ -30,8 +30,8 @@ fails if a key goes missing.
 | 17 | 2 | volunteer.bar.joinNotice | Вы вступите в организацию «{name}» | Сіз «{name}» ұйымына қосыласыз | |
 | 18 | 2 | volunteer.profile.leaveCancels | Будет отменена {count} заявка на предстоящие события. | Алдағы іс-шараларға берілген {count} өтінім қайтарылады. | «қайтарылады» or «жойылады»? |
 | 19 | 2 | (Intl) weekday abbreviations | пн вт ср чт пт сб вс | дс сс ср бс жм сб жс | Come from the browser's `kk-KZ` data; tell us if the app should spell its own. |
-| 20 | 3 | coordinator.common.checkedInAt | Отмечен(а) в {time} | {time}-де белгіленді | The suffix after a time should follow the number (10:25-те, 09:40-та). We use one fixed «-де». |
-| 21 | 3 | coordinator.common.alreadyCheckedInAt | Уже отмечен(а) в {time} | {time}-де белгіленіп қойған | Same suffix question as #20. |
+| 20 | 3, 4 | coordinator.common.checkedInAt, coordinator.scanner.checkedIn | Отмечен(а) в {time} | Белгіленген уақыты: {time} | Reworded in Part 4 so no case ending is attached to the time (was «{time}-де белгіленді»). Please check that the new wording reads naturally. |
+| 21 | 3, 4 | coordinator.common.alreadyCheckedInAt, coordinator.scanner.already | Уже отмечен(а) в {time} | Бұрын белгіленген, уақыты: {time} | Reworded in Part 4 like #20 (was «{time}-де белгіленіп қойған»). |
 | 22 | 3 | coordinator.common.places | Свободно {free} из {total} мест | {total} орынның {free} бос | See #15. |
 | 23 | 3 | coordinator.today.progressLabel, coordinator.project.checkedInCount | Отмечено {done} из {total} | {total} адамның {done} белгіленді | |
 | 24 | 3 | coordinator.shell.applicationsBadge | Заявки, {count} новых | Өтінімдер, жаңасы: {count} | Read aloud by screen readers on the tab. |
@@ -43,5 +43,17 @@ fails if a key goes missing.
 | 30 | 3 | coordinator.checkin.markPresent | Отметить присутствие | Қатысқанын белгілеу | |
 | 31 | 3 | coordinator.shell.more | Ещё | Тағы | Tab bar label, very short space. |
 | 32 | 3 | coordinator.form.validation.endBeforeStart | Окончание должно быть позже начала | Аяқталуы басталуынан кейін болуы керек | |
-| 33 | 3 | coordinator.admin.roleNotice | Смена роли здесь не делает человека сотрудником организации… | Мұнда рөлді өзгерту адамды ұйым қызметкері етпейді… | |
+| 33 | 3 | ~~coordinator.admin.roleNotice~~ | — | — | Removed in Part 4 together with the role switch on /admin/users. |
 | 34 | 3 | coordinator.project.staffBar | Вы в команде организации этого проекта | Сіз осы жоба ұйымының командасындасыз | |
+| 35 | 4 | privacy.draftBanner | Черновик. Текст ещё не проверен юристом. | Алдын ала нұсқа. Мәтінді заңгер әлі тексерген жоқ. | «Жоба» would read as "project" in this app, so we used «Алдын ала нұсқа». Is there a better word for a draft document? |
+| 36 | 4 | personal.consent.checkboxBefore + checkboxLink | Я согласен(на) на обработку персональных данных и принимаю политику конфиденциальности | Дербес деректерімді өңдеуге келісемін және мына құжатты қабылдаймын: құпиялылық саясаты | The link text is the last words, so the sentence ends with a colon before it. A legal reviewer may want the usual consent wording. |
+| 37 | 4 | privacy.* | the whole /privacy page | the whole /privacy page | Written without a native speaker or a lawyer; please read the page as a whole. |
+| 38 | 4 | personal.phone.profileHint | Телефон видят организации, которые одобрили вашу заявку. | Телефонды өтініміңізді мақұлдаған ұйымдар ғана көреді. | «ғана» (only) is added for clarity; check it does not change the meaning. |
+| 39 | 4 | personal.corrections.corrected | Исправлено {date} | Түзетілді: {date} | Written with a colon so no ending attaches to the date. |
+| 40 | 4 | personal.corrections.byOrganization | Исправлено организацией | Ұйым түзеткен | Short label under an hours entry. |
+| 41 | 4 | personal.corrections.cancelHint | Часы и сертификат будут сняты, отметка о посещении останется. | Сағат пен сертификат алынады, қатысу белгісі қалады. | «алынады» for "removed"; maybe «жойылады» is clearer. |
+| 42 | 4 | personal.certificate.intro, participated, contribution | Настоящим подтверждается, что … принял(а) участие в волонтёрском проекте … и внёс(ла) вклад в объёме {hours} волонтёрских часов | Осы сертификат растайды: … еріктілер жобасына қатысты … Еріктілік сағаттары: {hours} | The PDF certificate in Kazakh; the word order differs from Russian, so the hours are a separate line. |
+| 43 | 4 | personal.hiddenOrganization.text | Организация скрыта администратором платформы. | Ұйымды платформа әкімшісі жасырды. | |
+| 44 | 4 | admin.visibility.hideText | Её проекты исчезнут из ленты, команда потеряет доступ к кабинету. Данные сохранятся. | Оның жобалары лентадан жоғалады, командасы кабинетке кіре алмайды. Деректер сақталады. | |
+| 45 | 4 | admin.team.removeText | {name} снова станет волонтёром и потеряет доступ к кабинету. | {name} қайтадан ерікті болады және кабинетке кіре алмайды. | The name is the subject, no ending attached. |
+| 46 | 4 | coordinator.organization.contactAdmin | Чтобы изменить данные организации, напишите администратору платформы. | Ұйым деректерін өзгерту үшін платформа әкімшісіне жазыңыз. | New line from the Part 4 brief. |

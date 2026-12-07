@@ -80,22 +80,41 @@ export function touchesAlmatyDay(project: Pick<ProjectRow, "start_date" | "end_d
   return almatyDayKey(project.start_date) <= dayKey && almatyDayKey(project.end_date) >= dayKey;
 }
 
-/** Confirmed hours of volunteers on the whole platform (public_volunteer_profiles). */
-export async function getExperience(volunteerIds: string[]) {
-  if (!volunteerIds.length) return new Map<string, number>();
-  const supabase = await createClient();
-  const { data } = await supabase.from("public_volunteer_profiles").select("id, confirmed_hours").in("id", [...new Set(volunteerIds)]);
-  return new Map((data ?? []).map((row) => [row.id ?? "", Number(row.confirmed_hours ?? 0)]));
-}
-
 export type PersonSummary = { id: string; name: string; avatarUrl: string | null };
 
-/** Names and avatars from the public, privacy-safe profile view. No phone, no e-mail. */
-export async function getPeople(ids: string[]) {
-  if (!ids.length) return new Map<string, PersonSummary>();
+/**
+ * Names, avatars and platform confirmed hours through public.organization_people:
+ * only members of the organization and applicants to its projects come back.
+ * No phone, no e-mail.
+ */
+export async function getPeople(organizationId: string, ids: string[]) {
+  const people = new Map<string, PersonSummary & { confirmedHours: number }>();
+  if (!ids.length) return people;
   const supabase = await createClient();
-  const { data } = await supabase.from("public_profiles").select("id, full_name, avatar_url").in("id", [...new Set(ids)]);
-  return new Map((data ?? []).map((row) => [row.id ?? "", { id: row.id ?? "", name: row.full_name ?? "", avatarUrl: row.avatar_url }]));
+  const { data } = await supabase.rpc("organization_people", { target_org: organizationId, person_ids: [...new Set(ids)] });
+  for (const row of data ?? []) {
+    people.set(row.id, { id: row.id, name: row.full_name, avatarUrl: row.avatar_url, confirmedHours: Number(row.confirmed_hours ?? 0) });
+  }
+  return people;
+}
+
+/**
+ * Phone numbers through public.organization_phones: only people with an
+ * approved, attended or completed application to a project of the
+ * organization come back. Never e-mail.
+ */
+export async function getPhones(organizationId: string, ids: string[]) {
+  const phones = new Map<string, string>();
+  if (!ids.length) return phones;
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("organization_phones", { target_org: organizationId, person_ids: [...new Set(ids)] });
+  for (const row of data ?? []) if (row.phone) phones.set(row.id, row.phone);
+  return phones;
+}
+
+function personOf(people: Map<string, PersonSummary>, id: string): PersonSummary {
+  const person = people.get(id);
+  return person ? { id, name: person.name, avatarUrl: person.avatarUrl } : { id, name: "", avatarUrl: null };
 }
 
 export type StaffApplication = {
@@ -107,12 +126,14 @@ export type StaffApplication = {
   volunteer: PersonSummary;
   experienceHours: number;
   hours: { value: number; status: HoursStatus } | null;
+  /** The latest correction of confirmed hours, if any (public.hours_corrections). */
+  correction: { at: string; reason: string } | null;
 };
 
-/** Every application of one project with names, experience and hours. */
-export async function getProjectApplications(projectId: string): Promise<StaffApplication[]> {
+/** Every application of one project with names, experience, hours and corrections. */
+export async function getProjectApplications(projectId: string, organizationId: string): Promise<StaffApplication[]> {
   const supabase = await createClient();
-  const [{ data: applications }, { data: hours }] = await Promise.all([
+  const [{ data: applications }, { data: hours }, { data: corrections }] = await Promise.all([
     supabase
       .from("project_applications")
       .select("id, project_id, volunteer_id, status, applied_at, checked_in_at")
@@ -120,9 +141,19 @@ export async function getProjectApplications(projectId: string): Promise<StaffAp
       .order("applied_at", { ascending: true })
       .limit(5000),
     supabase.from("volunteer_hours").select("volunteer_id, hours, status").eq("project_id", projectId).limit(5000),
+    supabase
+      .from("hours_corrections")
+      .select("volunteer_id, reason, corrected_at")
+      .eq("project_id", projectId)
+      .order("corrected_at", { ascending: false })
+      .limit(5000),
   ]);
+  const latestCorrection = new Map<string, { at: string; reason: string }>();
+  for (const row of corrections ?? []) {
+    if (!latestCorrection.has(row.volunteer_id)) latestCorrection.set(row.volunteer_id, { at: row.corrected_at, reason: row.reason });
+  }
   const ids = (applications ?? []).map((row) => row.volunteer_id);
-  const [people, experience] = await Promise.all([getPeople(ids), getExperience(ids)]);
+  const people = await getPeople(organizationId, ids);
   const hoursByVolunteer = new Map((hours ?? []).map((row) => [row.volunteer_id, row]));
   return (applications ?? []).map((row) => {
     const hoursRow = hoursByVolunteer.get(row.volunteer_id);
@@ -132,9 +163,10 @@ export async function getProjectApplications(projectId: string): Promise<StaffAp
       status: row.status,
       appliedAt: row.applied_at,
       checkedInAt: row.checked_in_at,
-      volunteer: people.get(row.volunteer_id) ?? { id: row.volunteer_id, name: "", avatarUrl: null },
-      experienceHours: experience.get(row.volunteer_id) ?? 0,
+      volunteer: personOf(people, row.volunteer_id),
+      experienceHours: people.get(row.volunteer_id)?.confirmedHours ?? 0,
       hours: hoursRow ? { value: Number(hoursRow.hours), status: hoursRow.status } : null,
+      correction: latestCorrection.get(row.volunteer_id) ?? null,
     };
   });
 }
@@ -163,15 +195,15 @@ export async function getNewApplications(organizationId: string, limit = 5): Pro
     .limit(limit);
   const rows = data ?? [];
   const ids = rows.map((row) => row.volunteer_id);
-  const [people, experience] = await Promise.all([getPeople(ids), getExperience(ids)]);
+  const people = await getPeople(organizationId, ids);
   return rows.map((row) => ({
     id: row.id,
     projectId: row.project_id,
     projectTitle: row.projects.title,
     projectStart: row.projects.start_date,
     appliedAt: row.applied_at,
-    volunteer: people.get(row.volunteer_id) ?? { id: row.volunteer_id, name: "", avatarUrl: null },
-    experienceHours: experience.get(row.volunteer_id) ?? 0,
+    volunteer: personOf(people, row.volunteer_id),
+    experienceHours: people.get(row.volunteer_id)?.confirmedHours ?? 0,
   }));
 }
 

@@ -4,6 +4,8 @@
 
 **Shared password for every demo account:** `qamqor-demo-local`
 
+**Consent.** Every demo account has agreed to the current privacy policy except `volunteer40`, who is sent to `/consent` on the first sign-in. Every profile is hidden (no public profile) until its owner turns it on in `/profile`.
+
 Every e-mail uses the reserved test domain `demo.qamqor.test`; no message can leave your machine. Phone numbers are fake and start at `+7 700 000 00 01`. All names, organizations, projects and addresses are invented.
 
 ## Platform admin
@@ -14,7 +16,7 @@ Every e-mail uses the reserved test domain `demo.qamqor.test`; no message can le
 
 ## Organizations, heads and coordinators
 
-Heads and coordinators have `profiles.role = coordinator` and the matching role (`head` or `coordinator`) in `organization_members`. That membership is what makes someone staff: all staff of an organization manage all of its projects, and a head can do everything a coordinator can.
+Heads and coordinators have `profiles.role = coordinator` and the matching role (`head` or `coordinator`) in `organization_members`. That membership is what makes someone staff: all staff of an organization manage all of its projects, and a head can do everything a coordinator can. In addition, a head adds and removes coordinators on «Организация» and corrects confirmed hours. Only the platform admin creates organizations and appoints heads.
 
 | Organization | Head | Coordinator |
 | --- | --- | --- |
@@ -67,7 +69,7 @@ Volunteers 01–21 belong to one organization, 22–35 to two or three, and 36�
 | `volunteer37@demo.qamqor.test` | Ғалым Жүсіпов | — (не прошёл выбор организаций) |
 | `volunteer38@demo.qamqor.test` | Іңкәр Нұрланқызы | — (не прошёл выбор организаций) |
 | `volunteer39@demo.qamqor.test` | Дмитрий Ли | — (не прошёл выбор организаций) |
-| `volunteer40@demo.qamqor.test` | Гүлнұр Сәрсенбаева | — (не прошёл выбор организаций) |
+| `volunteer40@demo.qamqor.test` | Гүлнұр Сәрсенбаева | — (не прошёл выбор организаций; согласия ещё нет) |
 | `volunteer41@demo.qamqor.test` | Нұрсұлтан Әбілов | Помощь людям |
 | `volunteer42@demo.qamqor.test` | Айым Қасенова | Помощь людям |
 | `volunteer43@demo.qamqor.test` | Ернұр Төлеуов | Помощь людям |
@@ -132,8 +134,33 @@ Sign in as `coordinator.help@demo.qamqor.test` (or `head.help`, who sees the sam
 | «Заявки» | Nine new applications to «Ярмарка вещей». Select several and approve them at once; the bar warns when you select more people than there are free places. |
 | Scanner (`/coordinator/scan`) | Needs a camera and https on a real phone (see docs/LOCAL.md). On a laptop, open the QR of `volunteer33` on `/qr` on a second device, or copy its link and open `/checkin/<code>` as staff. |
 | Project page → «Участники» | Mark people by hand, undo a mark. |
-| «Сбор продуктовых наборов» → «Часы» | Three participants wait for hours; change one value and «Подтвердить всем», or «Не подтверждать». Confirmed hours cannot be changed afterwards. |
+| «Сбор продуктовых наборов» → «Часы» | Three participants wait for hours; change one value and «Подтвердить всем», or «Не подтверждать». Coordinators cannot change confirmed hours; as `head.help`, «Исправить» on a confirmed row changes or cancels them with a reason. |
 | «Проекты» → «Создать проект» | The form shows «Организация: Демо · Помощь людям»; publish it and sign in as `volunteer01` to see it in «Мои организации». |
-| «Волонтёры» | Search by name, open a volunteer to see their history with the organization. No phone numbers or e-mails are shown to staff yet. |
+| «Волонтёры» | Search by name, open a volunteer to see their history with the organization. The phone shows only while the volunteer has an approved, attended or completed application here; e-mails are never shown. |
 
 `coordinator.eco` and `coordinator.animals` see only their own organizations; a code from another organization shows «Код не найден или относится к другой организации».
+
+## Trying personal data
+
+| Account | What to try |
+| --- | --- |
+| `volunteer40` | Sign in: `/consent` comes first; «Продолжить» needs the checkbox. |
+| `volunteer02` | `/profile` → «Публичный профиль»: off by default. `/volunteers/<id>` shows the owner «Профиль скрыт…»; turn it on and open the link in a private window. |
+| any volunteer | «Удалить аккаунт» at the bottom of `/profile` deletes it for good (run `npm run demo:reset` to get it back). Staff see a note instead. |
+| `coordinator.help` | «Ярмарка вещей» → «Участники»: a call button per participant, the number as text from 1024px. |
+
+The privacy page is `/privacy` (linked from the footer, sign-up, `/consent` and the profile). It is a draft: the operator name, contact and data location are placeholders in `src/config/legal.ts`. See [DATA.md](DATA.md) for who sees what.
+
+## Trying the admin screens
+
+Sign in as `admin@demo.qamqor.test`. The admin has a shell of its own: **Организации**, **Пользователи** and **Профиль**.
+
+| Where | What to try |
+| --- | --- |
+| «Организации» (`/admin/organizations`) | A table from 1024px, cards on a phone: status, volunteers, team, projects and confirmed hours. |
+| «Создать организацию» | The address (slug) is proposed from the name, Kazakh and Russian letters transliterated; a taken address says so. |
+| An organization | Edit it; «Видимость» hides it (asks first): its projects leave the feed and its team sees «Кабинет недоступен». Organizations are never deleted. |
+| «Команда» on an organization | Appoint a head or a coordinator by the e-mail of an existing confirmed account (for example `volunteer41@demo.qamqor.test`), remove someone. A person can be staff of one organization only. |
+| «Пользователи» | Search by name or e-mail; staff show their organization and role. The role switch is gone: a person becomes staff only through «Команда». Volunteer accounts can be deleted, staff cannot. |
+
+As `head.help`, «Организация» has «Добавить координатора» (by e-mail) and «Убрать» next to each coordinator. The admin does not see applications, attendance or hours of people.

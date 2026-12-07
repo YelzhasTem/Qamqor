@@ -23,11 +23,12 @@ export default async function StaffOrganizationPage() {
       .eq("organization_id", organization.id)
       .in("role", ["head", "coordinator"]),
   ]);
-  const people = await getPeople((team ?? []).map((row) => row.user_id));
+  const people = await getPeople(organization.id, (team ?? []).map((row) => row.user_id));
   const totals = summary?.[0];
 
   return (
     <OrganizationView
+      isHead={membership.role === "head"}
       organization={{ name: organization.name, summary: organization.summary, logoUrl: organization.logoUrl }}
       totals={{
         volunteers: Number(totals?.volunteers ?? 0),

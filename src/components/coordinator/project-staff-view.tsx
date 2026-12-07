@@ -3,18 +3,21 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Ban, CalendarDays, CheckCircle2, ClipboardList, ExternalLink, Laptop, Loader2, MapPin, MoreHorizontal, Pencil, Send, Trash2, UserCheck } from "lucide-react";
+import { ArrowLeft, Ban, Phone, CalendarDays, CheckCircle2, ClipboardList, ExternalLink, Laptop, Loader2, MapPin, MoreHorizontal, Pencil, Send, Trash2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { PersonAvatar, useHoursFormat } from "@/components/coordinator/person";
 import { ConfirmSheet } from "@/components/shared/confirm-sheet";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { setApplicationStatusAction, setHoursAction } from "@/lib/actions/applications";
+import { correctHoursAction, setApplicationStatusAction, setHoursAction } from "@/lib/actions/applications";
 import { deleteProjectAction, setProjectStatusAction } from "@/lib/actions/projects";
-import { formatEventWhen, formatTime } from "@/lib/datetime";
+import { formatDate, formatEventWhen, formatTime } from "@/lib/datetime";
 import { errorText } from "@/lib/errors";
 import { fill, plural, translateValue } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
@@ -47,13 +50,17 @@ export type StaffParticipant = {
   status: ApplicationStatus;
   checkedInAt: string | null;
   hours: { value: number; status: HoursStatus } | null;
+  /** The latest correction of confirmed hours (public.hours_corrections). */
+  correction: { at: string; reason: string } | null;
   own: boolean;
+  /** Only while the database allows it (public.organization_phones). */
+  phone: string | null;
 };
 
 type Tab = "participants" | "hours";
 type ProjectAction = "publish" | "complete" | "cancel" | "delete";
 
-export function ProjectStaffView({ project, participants, initialTab }: { project: StaffProjectView; participants: StaffParticipant[]; initialTab: Tab }) {
+export function ProjectStaffView({ project, participants, isHead, initialTab }: { project: StaffProjectView; participants: StaffParticipant[]; isHead: boolean; initialTab: Tab }) {
   const { locale, t } = useLanguage();
   const copy = t.coordinator.project;
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -101,7 +108,7 @@ export function ProjectStaffView({ project, participants, initialTab }: { projec
           <ParticipantsTab project={project} participants={participants} />
         </TabsContent>
         <TabsContent value="hours">
-          <HoursTab project={project} participants={participants} />
+          <HoursTab project={project} participants={participants} isHead={isHead} />
         </TabsContent>
       </Tabs>
     </div>
@@ -264,6 +271,14 @@ function ParticipantsTab({ project, participants }: { project: StaffProjectView;
                   </span>
                 </span>
               </span>
+              {row.phone ? (
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="hidden text-sm font-semibold whitespace-nowrap text-ink-secondary lg:inline">{row.phone}</span>
+                  <Button asChild size="icon" variant="secondary">
+                    <a href={`tel:${row.phone.replace(/[^\d+]/g, "")}`} aria-label={fill(t.personal.phone.call, { name: row.name })}><Phone /></a>
+                  </Button>
+                </span>
+              ) : null}
               {row.own ? null : row.status === "approved" && project.checkinOpen ? (
                 <Button size="sm" onClick={() => void change(row, "attended")} disabled={busyId !== null} aria-label={fill(copy.markLabel, { name: row.name })}>
                   {busyId === row.id ? <Loader2 className="animate-spin" /> : null}
@@ -295,7 +310,7 @@ function ParticipantsTab({ project, participants }: { project: StaffProjectView;
   );
 }
 
-function HoursTab({ project, participants }: { project: StaffProjectView; participants: StaffParticipant[] }) {
+function HoursTab({ project, participants, isHead }: { project: StaffProjectView; participants: StaffParticipant[]; isHead: boolean }) {
   const router = useRouter();
   const { locale, t } = useLanguage();
   const copy = t.coordinator.project;
@@ -308,6 +323,9 @@ function HoursTab({ project, participants }: { project: StaffProjectView; partic
   );
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [correcting, setCorrecting] = useState<StaffParticipant | null>(null);
+  const [reasonShown, setReasonShown] = useState<string | null>(null);
+  const corrections = t.personal.corrections;
 
   if (project.volunteerHours <= 0) {
     return <p className="rounded-card border border-hairline bg-surface p-6 text-center text-[15px] text-ink-secondary">{t.coordinator.errors.hours_not_offered}</p>;
@@ -345,9 +363,7 @@ function HoursTab({ project, participants }: { project: StaffProjectView; partic
 
   return (
     <div className={cn(toConfirm.length > 0 && "pb-24 lg:pb-0")}>
-      <p className="text-[15px] leading-6 text-ink-secondary">{copy.hoursNote}</p>
-
-      <ul className="mt-3 grid grid-cols-1 gap-2">
+      <ul className="grid grid-cols-1 gap-2">
         {rows.map((row) => {
           const editable = row.status === "attended" && !row.own;
           const inputId = `hours-${row.id}`;
@@ -385,12 +401,38 @@ function HoursTab({ project, participants }: { project: StaffProjectView; partic
                   )}
                 </span>
               ) : row.status === "completed" ? (
-                <span className="ml-auto text-[15px] font-bold">{fill(t.coordinator.common.hours, { count: hoursText(row.hours?.value ?? project.volunteerHours) })}</span>
+                <span className="ml-auto flex items-center gap-2">
+                  <span className="text-[15px] font-bold">{fill(t.coordinator.common.hours, { count: hoursText(row.hours?.value ?? project.volunteerHours) })}</span>
+                  {isHead && !row.own ? (
+                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => setCorrecting(row)} aria-label={fill(corrections.fixLabel, { name: row.name })}>
+                      <Pencil />{corrections.fix}
+                    </Button>
+                  ) : null}
+                </span>
+              ) : null}
+              {row.correction ? (
+                <div className="basis-full">
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-control text-sm font-semibold text-ink-secondary underline underline-offset-4 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-expanded={reasonShown === row.id}
+                    aria-controls={`correction-${row.id}`}
+                    onClick={() => setReasonShown((current) => (current === row.id ? null : row.id))}
+                  >
+                    {fill(corrections.corrected, { date: formatDate(row.correction.at, locale) })}
+                    <span className="sr-only">. {reasonShown === row.id ? corrections.hideReason : corrections.showReason}</span>
+                  </button>
+                  {reasonShown === row.id ? (
+                    <p id={`correction-${row.id}`} className="mt-1 text-[15px] leading-6 text-ink-secondary">{fill(corrections.reasonValue, { reason: row.correction.reason })}</p>
+                  ) : null}
+                </div>
               ) : null}
             </li>
           );
         })}
       </ul>
+
+      <p className="mt-3 text-[15px] leading-6 text-ink-secondary">{corrections.note}</p>
 
       {toConfirm.length ? (
         <div className="fixed inset-x-0 bottom-[calc(4.75rem+var(--safe-bottom))] z-30 px-4 lg:static lg:mt-4 lg:px-0">
@@ -413,6 +455,103 @@ function HoursTab({ project, participants }: { project: StaffProjectView; partic
         pending={busy}
         tone="default"
       />
+
+      <CorrectHoursSheet
+        row={correcting}
+        maxHours={project.volunteerHours * 2}
+        onClose={() => setCorrecting(null)}
+        onDone={() => { setCorrecting(null); router.refresh(); }}
+      />
     </div>
+  );
+}
+
+/** The head changes or cancels confirmed hours, always with a reason (public.correct_hours). */
+function CorrectHoursSheet({ row, maxHours, onClose, onDone }: { row: StaffParticipant | null; maxHours: number; onClose: () => void; onDone: () => void }) {
+  const { t } = useLanguage();
+  const copy = t.personal.corrections;
+  const [hours, setHours] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState<"save" | "cancel" | null>(null);
+  const [touched, setTouched] = useState(false);
+  const [lastId, setLastId] = useState<string | null>(null);
+
+  if (row && row.id !== lastId) {
+    setLastId(row.id);
+    setHours(String(row.hours?.value ?? ""));
+    setReason("");
+    setTouched(false);
+  }
+
+  const parsed = Number(hours.replace(",", "."));
+  const hoursValid = hours.trim() !== "" && Number.isFinite(parsed) && parsed > 0 && parsed <= maxHours;
+  const reasonValid = reason.trim().length >= 5;
+
+  async function submit(mode: "save" | "cancel") {
+    if (!row) return;
+    setTouched(true);
+    if (!reasonValid || (mode === "save" && !hoursValid)) return;
+    setBusy(mode);
+    const result = await correctHoursAction(row.id, mode === "cancel" ? 0 : parsed, reason.trim());
+    setBusy(null);
+    if (!result.success) {
+      toast.error(errorText(result.error, t));
+      return;
+    }
+    toast.success(mode === "cancel" ? copy.cancelled : copy.saved);
+    onDone();
+  }
+
+  return (
+    <Sheet open={row !== null} onOpenChange={(next) => { if (!next && !busy) onClose(); }}>
+      <SheetContent side="bottom" title={copy.title} showTitle>
+        {row ? (
+          <form
+            className="mt-2 grid gap-4"
+            onSubmit={(event) => { event.preventDefault(); void submit("save"); }}
+            noValidate
+          >
+            <p className="text-[15px] leading-6 text-ink-secondary">{fill(copy.person, { name: row.name })}</p>
+            <div className="grid gap-1.5">
+              <Label htmlFor="correct-hours">{copy.hours}</Label>
+              <Input
+                id="correct-hours"
+                inputMode="decimal"
+                value={hours}
+                onChange={(event) => setHours(event.target.value)}
+                aria-invalid={touched && !hoursValid}
+                aria-describedby="correct-hours-hint"
+                className="max-w-32"
+              />
+              <p id="correct-hours-hint" className="text-sm text-ink-secondary">{fill(copy.hoursHint, { max: String(maxHours) })}</p>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="correct-reason">{copy.reason}</Label>
+              <Textarea
+                id="correct-reason"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                maxLength={500}
+                rows={3}
+                required
+                aria-invalid={touched && !reasonValid}
+                aria-describedby="correct-reason-hint"
+              />
+              <p id="correct-reason-hint" className={cn("text-sm", touched && !reasonValid ? "font-semibold text-negative-foreground" : "text-ink-secondary")}>{copy.reasonHint}</p>
+            </div>
+            <div className="grid gap-2.5">
+              <Button type="submit" size="lg" disabled={busy !== null}>
+                {busy === "save" ? <Loader2 className="animate-spin" /> : null}{copy.save}
+              </Button>
+              <Button type="button" size="lg" variant="secondary" disabled={busy !== null} onClick={onClose}>{copy.notNow}</Button>
+              <Button type="button" size="lg" variant="destructive" disabled={busy !== null} onClick={() => void submit("cancel")} aria-describedby="correct-cancel-hint">
+                {busy === "cancel" ? <Loader2 className="animate-spin" /> : <Ban />}{copy.cancelHours}
+              </Button>
+              <p id="correct-cancel-hint" className="text-sm text-ink-secondary">{copy.cancelHint}</p>
+            </div>
+          </form>
+        ) : null}
+      </SheetContent>
+    </Sheet>
   );
 }

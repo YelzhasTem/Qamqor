@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Phone } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { PersonAvatar, useHoursFormat } from "@/components/coordinator/person";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -28,7 +29,7 @@ export function VolunteerDetailView({
   confirmedHours,
   history,
 }: {
-  person: { name: string; avatarUrl: string | null; joinedAt: string };
+  person: { name: string; avatarUrl: string | null; joinedAt: string; phone: string | null };
   events: number;
   confirmedHours: number;
   history: VolunteerHistoryRow[];
@@ -50,6 +51,20 @@ export function VolunteerDetailView({
           <p className="mt-1 text-[15px] text-ink-secondary">{fill(copy.since, { date: formatDate(person.joinedAt, locale, "full") })}</p>
         </div>
       </div>
+
+      {person.phone ? (
+        <dl className="mt-5 flex min-h-16 items-center gap-3 rounded-card border border-hairline bg-surface p-3 pl-4 sm:max-w-md">
+          <div className="min-w-0 flex-1">
+            <dt className="text-sm text-ink-secondary">{t.personal.phone.label}</dt>
+            <dd className="font-bold">{person.phone}</dd>
+          </div>
+          <dd>
+            <Button asChild size="icon" variant="secondary">
+              <a href={`tel:${person.phone.replace(/[^\d+]/g, "")}`} aria-label={fill(t.personal.phone.call, { name: person.name })}><Phone /></a>
+            </Button>
+          </dd>
+        </dl>
+      ) : null}
 
       <dl className="mt-5 grid grid-cols-2 gap-2 sm:max-w-md">
         <div className="rounded-card border border-hairline bg-surface p-4">

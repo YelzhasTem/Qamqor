@@ -1,10 +1,13 @@
 import type { Locale } from "@/lib/i18n/config";
 import { withBrand } from "@/lib/i18n/format";
+import { admin } from "@/lib/i18n/dictionaries/admin";
 import { auth } from "@/lib/i18n/dictionaries/auth";
 import { common } from "@/lib/i18n/dictionaries/common";
 import { coordinator } from "@/lib/i18n/dictionaries/coordinator";
 import { marketing } from "@/lib/i18n/dictionaries/marketing";
 import { organizations } from "@/lib/i18n/dictionaries/organizations";
+import { personal } from "@/lib/i18n/dictionaries/personal";
+import { privacy } from "@/lib/i18n/dictionaries/privacy";
 import { statuses } from "@/lib/i18n/dictionaries/statuses";
 import { volunteer } from "@/lib/i18n/dictionaries/volunteer";
 
@@ -17,6 +20,9 @@ function build(locale: Locale) {
     organizations: organizations[locale],
     volunteer: volunteer[locale],
     coordinator: coordinator[locale],
+    personal: personal[locale],
+    privacy: privacy[locale],
+    admin: admin[locale],
   });
 }
 

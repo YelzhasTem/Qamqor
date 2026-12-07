@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { VolunteerDetailView } from "@/components/coordinator/volunteer-detail-view";
 import { requireStaff } from "@/lib/auth";
 import { getServerDictionary } from "@/lib/i18n/server";
-import { getPeople } from "@/lib/queries/staff";
+import { getPeople, getPhones } from "@/lib/queries/staff";
 import { createClient } from "@/lib/supabase/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,7 +13,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * One volunteer of the organization: membership date and the history of
- * applications to this organization's projects. No phone or e-mail (Part 4).
+ * applications to this organization's projects. The phone only while the
+ * database allows it (public.organization_phones); never the e-mail.
  */
 export default async function StaffVolunteerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -32,8 +33,9 @@ export default async function StaffVolunteerPage({ params }: { params: Promise<{
     .maybeSingle();
   if (!member) notFound();
 
-  const [people, { data: applications }, { data: hours }] = await Promise.all([
-    getPeople([id]),
+  const [people, phones, { data: applications }, { data: hours }] = await Promise.all([
+    getPeople(organizationId, [id]),
+    getPhones(organizationId, [id]),
     supabase
       .from("project_applications")
       .select("id, status, applied_at, project_id, projects!inner(title, start_date, end_date, organization_id)")
@@ -60,7 +62,7 @@ export default async function StaffVolunteerPage({ params }: { params: Promise<{
 
   return (
     <VolunteerDetailView
-      person={{ name: person?.name ?? "", avatarUrl: person?.avatarUrl ?? null, joinedAt: member.joined_at }}
+      person={{ name: person?.name ?? "", avatarUrl: person?.avatarUrl ?? null, joinedAt: member.joined_at, phone: phones.get(id) ?? null }}
       events={history.filter((row) => row.status === "attended" || row.status === "completed").length}
       confirmedHours={history.reduce((sum, row) => sum + (row.hours?.status === "confirmed" ? row.hours.value : 0), 0)}
       history={history}

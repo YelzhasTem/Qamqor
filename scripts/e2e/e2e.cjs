@@ -1,6 +1,6 @@
-// Volunteer flows (Part 2) and staff flows (Part 3) against the local dev
-// server (npm run dev) after npm run demo:reset. Run with npm run test:e2e.
-// Playwright is not a project dependency: lib.cjs falls back to the global install.
+// Volunteer flows (Part 2) and staff flows (Part 3) against a server on
+// localhost:3000 (npm run dev, or npm run build && npm run start) after
+// npm run demo:reset. Run with npm run test:e2e, which runs e2e-part4.cjs next.
 const { chromium, BASE, login, newContext, collectErrors, noHorizontalScroll } = require('./lib.cjs');
 const { writeQrVideo } = require('./fake-camera.cjs');
 const { db, userId } = require('./db.cjs');
@@ -183,7 +183,7 @@ async function staffMark(browser, projectId, name) {
   check('coordinator screens without console errors', c.errors.length === 0, c.errors.join(' | ').slice(0, 300));
   await c.ctx.close();
   const a = await session(browser, 'admin@demo.qamqor.test', { width: 1280, height: 900 });
-  for (const path of ['/dashboard', '/admin/users', '/profile']) {
+  for (const path of ['/dashboard', '/admin/organizations', '/admin/organizations/new', '/admin/users', '/profile']) {
     const r = await a.page.goto(BASE + path, { waitUntil: 'networkidle' });
     check(`admin ${path} loads`, r.status() < 400, String(r.status()));
   }
@@ -325,7 +325,8 @@ async function staffMark(browser, projectId, name) {
   check('volunteer search finds one person', text.includes('Волонтёры · 1') && text.includes('Айгерим Сейткали'));
   await s1.page.getByRole('link', { name: /Айгерим Сейткали/ }).first().click(); await s1.page.waitForURL(/volunteers\/[0-9a-f-]{36}/); await s1.page.waitForLoadState('networkidle');
   text = await s1.page.locator('main').innerText();
-  check('volunteer page shows history and no contacts', text.includes('Заявки в проекты организации') && text.includes('Ярмарка вещей') && !/@demo\.qamqor\.test|\+7 ?700/.test(text));
+  // Part 4: an approved or attended participant's phone is shown; the e-mail never is.
+  check('volunteer page shows history and the phone, never the e-mail', text.includes('Заявки в проекты организации') && text.includes('Ярмарка вещей') && text.includes('Телефон') && /\+7 ?700/.test(text) && !/@demo\.qamqor\.test/.test(text));
   check('staff screens without console errors', s1.errors.length === 0, s1.errors.join(' | ').slice(0, 300));
   await s1.ctx.close();
 

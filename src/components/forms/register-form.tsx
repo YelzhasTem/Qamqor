@@ -12,6 +12,8 @@ import { FormField, fieldA11y } from "@/components/forms/form-field";
 import { FormMessage } from "@/components/shared/form-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ConsentCheckbox } from "@/components/personal/consent-checkbox";
+import { legal } from "@/config/legal";
 import { authErrorText, validationText } from "@/lib/auth-errors";
 import { fill } from "@/lib/i18n/format";
 import { ORGANIZATION_PICKER_PATH } from "@/lib/onboarding";
@@ -37,7 +39,7 @@ export function RegisterForm() {
   const [resendCooldown, setResendCooldown] = useState(0);
   const credentialsRef = useRef<{ email: string; password: string } | null>(null);
   const signInInProgressRef = useRef(false);
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<RegisterValues>({ resolver: zodResolver(registerSchema), defaultValues: { fullName: "", phone: "+7 ", email: "", password: "" } });
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<RegisterValues>({ resolver: zodResolver(registerSchema), defaultValues: { fullName: "", phone: "+7 ", email: "", password: "", consent: false } });
 
   const completeRegistration = useCallback(async (): Promise<SignInCheckResult> => {
     const credentials = credentialsRef.current;
@@ -128,7 +130,7 @@ export function RegisterForm() {
   const onSubmit = async (values: RegisterValues) => {
     setMessage(undefined);
     const origin = window.location.origin;
-    const { data, error } = await createClient().auth.signUp({ email: values.email, password: values.password, options: { emailRedirectTo: `${origin}/auth/callback`, data: { full_name: values.fullName, phone: normalizeKazakhstanPhone(values.phone) } } });
+    const { data, error } = await createClient().auth.signUp({ email: values.email, password: values.password, options: { emailRedirectTo: `${origin}/auth/callback`, data: { full_name: values.fullName, phone: normalizeKazakhstanPhone(values.phone), consent_version: legal.policyVersion } } });
     if (error) return setMessage({ text: authErrorText(error, t), type: "error" });
     if (data.session) { router.push(ORGANIZATION_PICKER_PATH); router.refresh(); return; }
 
@@ -160,7 +162,7 @@ export function RegisterForm() {
     setPendingEmail("");
     setAutoSignInError(undefined);
     setMessage(undefined);
-    reset({ fullName: "", phone: "+7 ", email: "", password: "" });
+    reset({ fullName: "", phone: "+7 ", email: "", password: "", consent: false });
     setStep("form");
   };
 
@@ -195,6 +197,7 @@ export function RegisterForm() {
   const phoneError = validationText(errors.phone?.message, t);
   const emailError = validationText(errors.email?.message, t);
   const passwordError = validationText(errors.password?.message, t);
+  const consentError = errors.consent ? t.personal.consent.requiredSignUp : undefined;
 
   return <form onSubmit={handleSubmit(onSubmit)} className="grid gap-5" noValidate>
     <FormField id="fullName" label={t.auth.fullName} error={fullNameError}>
@@ -209,6 +212,7 @@ export function RegisterForm() {
     <FormField id="password" label={t.auth.password} error={passwordError}>
       <Input id="password" type="password" autoComplete="new-password" placeholder={t.auth.passwordPlaceholder} {...fieldA11y("password", passwordError)} {...register("password")} />
     </FormField>
+    <ConsentCheckbox id="consent" error={consentError} {...register("consent")} />
     <FormMessage message={message?.text} type={message?.type} />
     <Button type="submit" size="lg" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : null}{t.auth.createAccount}</Button>
   </form>;

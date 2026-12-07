@@ -52,7 +52,6 @@ async function projectCoverFromForm(formData: FormData, userId: string, existing
 
 function revalidateProjectScreens(projectId?: string) {
   revalidatePath("/");
-  revalidatePath("/projects");
   revalidatePath("/dashboard");
   revalidatePath("/cabinet");
   revalidatePath("/coordinator", "layout");

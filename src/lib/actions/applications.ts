@@ -131,3 +131,20 @@ export async function setHoursAction(applicationIds: string[], decision: "confir
   revalidatePath("/profile");
   return { success: true, data: { count: data ?? applicationIds.length } };
 }
+
+/**
+ * The head corrects confirmed hours with a reason (public.correct_hours);
+ * 0 cancels them. The database checks the role, the reason and the range.
+ */
+export async function correctHoursAction(applicationId: string, hours: number, reason: string): Promise<ActionResult<{ total: number }>> {
+  await requireStaff();
+  if (!applicationId || !Number.isFinite(hours) || hours < 0) return { success: false, error: "invalid_input" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("correct_hours", { application_id: applicationId, new_hours: hours, reason });
+  if (error) return { success: false, error: toErrorCode(error) };
+  const projectId = await projectOf([applicationId]);
+  revalidateStaffScreens(projectId);
+  revalidatePath("/profile");
+  revalidatePath("/certificates");
+  return { success: true, data: { total: Number(data ?? 0) } };
+}

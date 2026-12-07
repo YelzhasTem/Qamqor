@@ -10,30 +10,32 @@ export function normalizeKazakhstanPhone(value: string) {
 
 const kazakhstanPhoneSchema = z.string()
   .trim()
-  .min(1, "Укажите номер телефона")
-  .max(32, "Введите номер в формате +7 700 123 45 67")
-  .refine((value) => /^\+7[\d\s()-]*$/.test(value) && value.replace(/\D/g, "").length === 11, "Введите номер в формате +7 700 123 45 67");
+  .min(1, "phone_required")
+  .max(32, "phone_format")
+  .refine((value) => /^\+7[\d\s()-]*$/.test(value) && value.replace(/\D/g, "").length === 11, "phone_format");
 
+// Messages are keys of t.auth.validation (see validationText in src/lib/auth-errors.ts).
 export const loginSchema = z.object({
-  email: z.email("Введите корректный email"),
-  password: z.string().min(6, "Минимум 6 символов"),
+  email: z.email("email_invalid"),
+  password: z.string().min(6, "password_min_6"),
 });
 
 export const registerSchema = z.object({
-  fullName: z.string().trim().min(2, "Укажите имя").max(120, "Не длиннее 120 символов"),
+  fullName: z.string().trim().min(2, "name_required").max(120, "name_max_120"),
   phone: kazakhstanPhoneSchema,
-  email: z.email("Введите корректный email"),
-  password: z.string().min(8, "Минимум 8 символов").max(72, "Не длиннее 72 символов"),
+  email: z.email("email_invalid"),
+  password: z.string().min(8, "password_min_8").max(72, "password_max_72"),
+  consent: z.boolean().refine((value) => value === true, "consent_required"),
 });
 
-export const forgotPasswordSchema = z.object({ email: z.email("Введите корректный email") });
+export const forgotPasswordSchema = z.object({ email: z.email("email_invalid") });
 export const passwordSchema = z.object({
-  password: z.string().min(8, "Минимум 8 символов").max(72, "Не длиннее 72 символов"),
+  password: z.string().min(8, "password_min_8").max(72, "password_max_72"),
   confirmPassword: z.string(),
-}).refine((data) => data.password === data.confirmPassword, { message: "Пароли не совпадают", path: ["confirmPassword"] });
+}).refine((data) => data.password === data.confirmPassword, { message: "passwords_mismatch", path: ["confirmPassword"] });
 
 export const profileSchema = z.object({
-  full_name: z.string().trim().min(2, "Укажите имя").max(120),
+  full_name: z.string().trim().min(2, "name_required").max(120, "name_max_120"),
   phone: z.string().trim().max(32).optional().or(z.literal("")),
   bio: z.string().trim().max(1000).optional().or(z.literal("")),
 });

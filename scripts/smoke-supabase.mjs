@@ -153,6 +153,10 @@ try {
 
   const { data: blockedPrivateProfile } = await coordinator.from("profiles").select("phone").eq("id", users.volunteer).maybeSingle();
   assert.equal(blockedPrivateProfile, null, "Coordinator must not read another private profile row");
+  // A hidden profile (the default) is not public; once the volunteer turns it on, anyone reads it.
+  const { data: hiddenProfile } = await coordinator.from("public_volunteer_profiles").select("id").eq("id", users.volunteer);
+  assert.equal(hiddenProfile?.length ?? 0, 0, "A hidden profile must not be readable by others");
+  assert.ifError((await volunteer.from("profiles").update({ public_profile: true }).eq("id", users.volunteer)).error);
   const { data: publicProfile, error: publicProfileError } = await coordinator.from("public_volunteer_profiles").select("id,full_name,confirmed_hours").eq("id", users.volunteer).single();
   assert.ifError(publicProfileError);
   assert.equal(publicProfile.id, users.volunteer);

@@ -13,12 +13,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HoursPage() {
   const profile = await requireRole("volunteer");
   const supabase = await createClient();
-  const [entries, certificates, { data: achievements }, { data: earned }] = await Promise.all([
+  const [entries, certificates, { data: achievements }, { data: earned }, { data: corrections }] = await Promise.all([
     getMyHours(profile.id),
     getMyCertificates(profile.id),
     supabase.from("achievements").select("id, title, required_hours").order("required_hours", { ascending: true }),
     supabase.from("volunteer_achievements").select("achievement_id, awarded_at").eq("volunteer_id", profile.id),
+    supabase.from("hours_corrections").select("project_id").eq("volunteer_id", profile.id),
   ]);
+  const correctedProjects = new Set((corrections ?? []).map((row) => row.project_id));
 
   const confirmed = entries.filter((entry) => entry.status === "confirmed");
   const totalConfirmed = confirmed.reduce((sum, entry) => sum + entry.hours, 0);
@@ -48,6 +50,7 @@ export default async function HoursPage() {
       date: entry.project.endDate,
       hours: entry.hours,
       status: entry.status,
+      corrected: correctedProjects.has(entry.project.id),
     })),
   };
 

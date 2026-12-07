@@ -14,10 +14,16 @@ import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
 import { clientOptions, getLocalSupabaseConfig } from "./lib/local-supabase.mjs";
 import demoPasswordModule from "./lib/demo-password.cjs";
+import { readFileSync } from "node:fs";
 
 export const DEMO_DOMAIN = "demo.qamqor.test";
 // Read from docs/DEMO.md (or DEMO_PASSWORD), the only place it is written down.
 export const DEMO_PASSWORD = demoPasswordModule.demoPassword();
+
+// The current policy version, read from src/config/legal.ts so the seed never drifts.
+const POLICY_VERSION = readFileSync(new URL("../src/config/legal.ts", import.meta.url), "utf8").match(/policyVersion:\s*"([^"]+)"/)[1];
+// The one demo account without consent: signing in lands on /consent.
+export const NO_CONSENT_EMAIL = `volunteer40@${DEMO_DOMAIN}`;
 
 const { url, serviceKey } = getLocalSupabaseConfig();
 const admin = createClient(url, serviceKey, clientOptions);
@@ -148,7 +154,8 @@ async function createAccount(account) {
     email: account.email,
     password: DEMO_PASSWORD,
     email_confirm: true,
-    user_metadata: { full_name: account.fullName, phone: nextPhone() },
+    // Consent travels in the sign-up metadata exactly as from the sign-up form.
+    user_metadata: { full_name: account.fullName, phone: nextPhone(), ...(account.email === NO_CONSENT_EMAIL ? {} : { consent_version: POLICY_VERSION }) },
   });
   if (error) throw new Error(`create ${account.email}: ${error.message}`);
   return data.user.id;
