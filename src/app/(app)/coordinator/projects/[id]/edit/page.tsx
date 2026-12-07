@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function EditProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [, { t }] = await Promise.all([requireProjectAccess(id), getServerDictionary()]);
+  const [{ access }, { t }] = await Promise.all([requireProjectAccess(id), getServerDictionary()]);
   const supabase = await createClient();
   const [{ data: project }, { data: whatsappGroup }, managed] = await Promise.all([
     supabase.from("projects").select("*").eq("id", id).maybeSingle(),
@@ -42,6 +42,9 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
           organizationName={managed.organizationName}
           project={project}
           whatsappGroupUrl={whatsappGroup?.whatsapp_group_url ?? ""}
+          access={access}
+          taken={managed.taken}
+          approved={managed.counts.approved}
         />
       </div>
     </div>
