@@ -58,7 +58,7 @@ export default async function AdminOrganizationPage({ params }: { params: Promis
       <div className="mt-5">
         <TeamBlock
           organizationId={organization.id}
-          team={(team ?? []).map((row) => ({ id: row.user_id, name: row.full_name, email: row.email, role: row.role === "head" ? "head" : "coordinator", joinedAt: row.joined_at }))}
+          team={(team ?? []).map((row) => ({ id: row.user_id, name: row.full_name, email: row.email, joinedAt: row.joined_at }))}
         />
       </div>
     </div>

@@ -35,13 +35,25 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      # The stack's ports (54320-54329) lie inside the range Linux uses for
+      # outgoing connections. A download running at the same moment can hold
+      # one of them, and `supabase start` then fails with "address already in
+      # use". Reserving them keeps the kernel from handing them out.
+      - name: Reserve the local Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start the local Supabase stack
         run: npx supabase start -x "$SUPABASE_EXCLUDE"
       - name: Point the app at the local stack
         run: |
           npx supabase status -o env | sed -n 's/^API_URL=/NEXT_PUBLIC_SUPABASE_URL=/p; s/^ANON_KEY=/NEXT_PUBLIC_SUPABASE_ANON_KEY=/p' > .env.local
           echo "NEXT_PUBLIC_APP_URL=http://localhost:3000" >> .env.local
-      - run: npm run build
+      # The build downloads the brand font from Google Fonts. About one answer
+      # in twenty lists the font files without a file extension, which the
+      # font loader of Next.js 15.5 cannot read ("An error occurred in
+      # `next/font`", "Cannot read properties of null"). The cause is outside
+      # the repository, so the build is tried once more before the job fails.
+      - name: Build
+        run: npm run build || npm run build
       - name: Reset the database and seed the demo data
         run: npm run demo:reset
       - run: npm run test:supabase
@@ -62,6 +74,12 @@ jobs:
       - run: npm ci
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
+      # The stack's ports (54320-54329) lie inside the range Linux uses for
+      # outgoing connections. A download running at the same moment can hold
+      # one of them, and `supabase start` then fails with "address already in
+      # use". Reserving them keeps the kernel from handing them out.
+      - name: Reserve the local Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start the local Supabase stack
         run: npx supabase start -x "$SUPABASE_EXCLUDE"
       - name: Point the app at the local stack
@@ -69,7 +87,13 @@ jobs:
           npx supabase status -o env | sed -n 's/^API_URL=/NEXT_PUBLIC_SUPABASE_URL=/p; s/^ANON_KEY=/NEXT_PUBLIC_SUPABASE_ANON_KEY=/p' > .env.local
           echo "NEXT_PUBLIC_APP_URL=http://localhost:3000" >> .env.local
       - run: npm run demo:reset
-      - run: npm run build
+      # The build downloads the brand font from Google Fonts. About one answer
+      # in twenty lists the font files without a file extension, which the
+      # font loader of Next.js 15.5 cannot read ("An error occurred in
+      # `next/font`", "Cannot read properties of null"). The cause is outside
+      # the repository, so the build is tried once more before the job fails.
+      - name: Build
+        run: npm run build || npm run build
       - name: Start the app
         run: |
           nohup npm run start > /tmp/next.log 2>&1 &

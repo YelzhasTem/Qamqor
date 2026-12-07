@@ -22,6 +22,8 @@ export type ProjectListItem = {
   pending: number;
   taken: number;
   capacity: number;
+  /** Names of the project coordinators; empty when the organization coordinators run it. */
+  coordinators: string[];
 };
 
 type GroupKey = "upcoming" | "drafts" | "past";
@@ -29,6 +31,8 @@ type GroupKey = "upcoming" | "drafts" | "past";
 export function ProjectsListView({ groups }: { groups: { key: GroupKey; items: ProjectListItem[] }[] }) {
   const { locale, t } = useLanguage();
   const copy = t.coordinator.projects;
+  const roles = t.roles.list;
+  const coordinatorsLine = (item: ProjectListItem) => (item.coordinators.length ? fill(roles.coordinators, { names: item.coordinators.join(", ") }) : roles.none);
   const empty = groups.every((group) => group.items.length === 0);
 
   return (
@@ -64,6 +68,7 @@ export function ProjectsListView({ groups }: { groups: { key: GroupKey; items: P
                             {item.pending ? <span className="rounded-full bg-waiting px-2.5 py-1 text-xs font-semibold text-waiting-foreground">{fill(copy.newApplications, { count: item.pending })}</span> : null}
                             <span className="text-ink-secondary">{fill(copy.seats, { taken: item.taken, total: item.capacity })}</span>
                           </span>
+                          <span className="mt-2 block text-sm text-ink-secondary">{coordinatorsLine(item)}</span>
                         </span>
                         <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-muted" />
                       </Link>
@@ -77,6 +82,7 @@ export function ProjectsListView({ groups }: { groups: { key: GroupKey; items: P
                         <TableHead>{copy.columns.title}</TableHead>
                         <TableHead>{copy.columns.date}</TableHead>
                         <TableHead>{copy.columns.status}</TableHead>
+                        <TableHead>{roles.column}</TableHead>
                         <TableHead className="text-right">{copy.columns.applications}</TableHead>
                         <TableHead className="text-right">{copy.columns.seats}</TableHead>
                       </TableRow>
@@ -91,6 +97,7 @@ export function ProjectsListView({ groups }: { groups: { key: GroupKey; items: P
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-ink-secondary">{formatEventWhen(item.startDate, item.endDate, locale)}</TableCell>
                           <TableCell><StatusBadge kind="project" status={item.status} /></TableCell>
+                          <TableCell className="max-w-[240px] text-ink-secondary">{item.coordinators.length ? item.coordinators.join(", ") : roles.none}</TableCell>
                           <TableCell className="text-right font-semibold">{item.pending || "—"}</TableCell>
                           <TableCell className="text-right whitespace-nowrap">{item.taken} / {item.capacity}</TableCell>
                         </TableRow>

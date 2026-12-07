@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ClipboardList, Loader2, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ClipboardList, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { PersonAvatar, useExperienceNote } from "@/components/coordinator/person";
@@ -23,6 +23,7 @@ import type { Database } from "@/types/database";
 
 type ApplicationStatus = Database["public"]["Enums"]["application_status"];
 import type { ApplicationsFilter } from "@/lib/staff-filters";
+import type { ProjectAccess } from "@/types/roles";
 
 export type ApplicationsProject = { id: string; title: string; startDate: string; pending: number; free: number; capacity: number };
 export type ApplicationsRow = { id: string; name: string; avatarUrl: string | null; experienceHours: number; appliedAt: string; status: ApplicationStatus; own: boolean };
@@ -33,12 +34,30 @@ function listUrl(projectId: string, filter: ApplicationsFilter) {
   return `/coordinator/applications?${params.toString()}`;
 }
 
-export function NoOpenProjects() {
+/** Back to «Координирую»: a project coordinator has no staff navigation. */
+function BackToCoordinating() {
+  const { t } = useLanguage();
+  return (
+    <Link href="/coordinating" className="-ml-1 mb-2 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-semibold text-ink-secondary hover:text-ink">
+      <ArrowLeft aria-hidden="true" className="size-4" />{t.roles.coordinating.back}
+    </Link>
+  );
+}
+
+export function NoOpenProjects({ access }: { access: ProjectAccess }) {
   const { t } = useLanguage();
   return (
     <div>
+      {access === "project" ? <BackToCoordinating /> : null}
       <h1 className="text-[28px] leading-tight font-extrabold tracking-tight sm:text-[32px]">{t.coordinator.applications.title}</h1>
-      <EmptyState className="mt-6" icon={ClipboardList} title={t.coordinator.applications.noProjectsTitle} action={{ label: t.coordinator.common.createProject, href: "/coordinator/projects/new" }} />
+      <EmptyState
+        className="mt-6"
+        icon={ClipboardList}
+        title={access === "project" ? t.roles.coordinating.noOpenProjects : t.coordinator.applications.noProjectsTitle}
+        action={access === "project"
+          ? { label: t.roles.coordinating.notFoundAction, href: "/coordinating" }
+          : { label: t.coordinator.common.createProject, href: "/coordinator/projects/new" }}
+      />
     </div>
   );
 }
@@ -49,12 +68,15 @@ export function ApplicationsView({
   filter,
   counts,
   rows,
+  access,
 }: {
   project: ApplicationsProject;
   projects: ApplicationsProject[];
   filter: ApplicationsFilter;
   counts: Record<ApplicationsFilter, number>;
   rows: ApplicationsRow[];
+  /** A project coordinator sees this page inside the volunteer shell. */
+  access: ProjectAccess;
 }) {
   const router = useRouter();
   const { locale, t } = useLanguage();
@@ -111,6 +133,7 @@ export function ApplicationsView({
 
   return (
     <div className={cn(selected.length > 0 && "pb-24")}>
+      {access === "project" ? <BackToCoordinating /> : null}
       <h1 className="text-[28px] leading-tight font-extrabold tracking-tight sm:text-[32px]">{copy.title}</h1>
 
       <button
@@ -182,10 +205,12 @@ export function ApplicationsView({
                   <>
                     <PersonAvatar name={row.name} avatarUrl={row.avatarUrl} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold">{row.name}</span>
+                      <span className="line-clamp-2 font-bold break-words">{row.name}</span>
                       <span className="block truncate text-sm text-ink-secondary">{experience(row.experienceHours)}</span>
+                      {/* Under the name, so the badge never squeezes it. */}
+                      {filter === "approved" && row.status !== "approved" ? <span className="mt-1.5 block"><StatusBadge status={row.status} kind="application" /></span> : null}
+                      {row.own ? <span className="mt-1 block text-sm leading-5 text-ink-secondary">{t.roles.pages.ownApplication}</span> : null}
                     </span>
-                    {filter === "approved" && row.status !== "approved" ? <StatusBadge status={row.status} kind="application" /> : null}
                   </>
                 );
                 return (
@@ -244,7 +269,10 @@ export function ApplicationsView({
                         <TableCell>
                           <span className="flex items-center gap-3">
                             <PersonAvatar name={row.name} avatarUrl={row.avatarUrl} className="size-9" />
-                            <span className="font-bold">{row.name}</span>
+                            <span className="min-w-0">
+                              <span className="block font-bold">{row.name}</span>
+                              {row.own ? <span className="block text-sm text-ink-secondary">{t.roles.pages.ownApplication}</span> : null}
+                            </span>
                           </span>
                         </TableCell>
                         <TableCell className="text-ink-secondary">{experience(row.experienceHours)}</TableCell>
@@ -264,7 +292,11 @@ export function ApplicationsView({
         <div
           role="region"
           aria-label={copy.bulkLabel}
-          className="fixed inset-x-0 bottom-[calc(4rem+var(--safe-bottom))] z-30 px-3 lg:bottom-6 lg:left-60 lg:px-8"
+          className={cn(
+            "fixed inset-x-0 bottom-[calc(4rem+var(--safe-bottom))] z-30 px-3 lg:bottom-6 lg:left-60 lg:px-8",
+            // The volunteer shell has its rail and no tab bar from 768px.
+            access === "project" && "md:bottom-6 md:left-60 md:px-6",
+          )}
         >
           <div className="mx-auto flex max-w-[640px] flex-wrap items-center gap-2 rounded-card bg-ink px-4 py-3 text-white shadow-xl lg:max-w-[1036px]">
             {/* Below 640px the counts line takes its own row above the buttons. */}

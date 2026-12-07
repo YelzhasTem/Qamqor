@@ -1,6 +1,7 @@
 import type { DictionaryShape } from "@/lib/i18n/types";
 
-// Screens of the staff app (coordinators and heads of an organization): the
+// Screens of the staff app (organization coordinators; several of them are
+// also opened by project coordinators, see roles.ts): the
 // shell, today, applications, scanner and check-in link, project page, project
 // list and form, volunteers, organization, and the translated messages for
 // the database error codes of Part 3. Russian is the source language.
@@ -20,11 +21,11 @@ const ru = {
     organization: "Организация",
     profile: "Профиль",
     signOut: "Выйти",
-    role: { coordinator: "координатор", head: "руководитель" },
+    role: { head: "координатор организации" },
   },
   noOrganization: {
     title: "Вас ещё не добавили в организацию",
-    text: "Напишите администратору платформы — он добавит вас в команду организации.",
+    text: "Напишите администратору платформы — он назначит вас координатором организации.",
     signOut: "Выйти из аккаунта",
   },
   common: {
@@ -115,7 +116,7 @@ const ru = {
     tooEarly: "Событие ещё не началось",
     tooEarlyDate: "Событие начнётся {date}",
     closed: "Событие завершено или отменено",
-    notFound: "Код не найден или относится к другой организации",
+    notFound: "Код не найден или относится к другому проекту",
     failed: "Не удалось отметить. Попробуйте ещё раз.",
     tapToContinue: "Нажмите, чтобы продолжить",
   },
@@ -172,7 +173,7 @@ const ru = {
     actions: "Действия с проектом",
     confirmOne: "Подтвердить",
     confirmOneLabel: "Подтвердить часы: {name}",
-    staffBar: "Вы в команде организации этого проекта",
+    staffBar: "Вы координатор организации этого проекта",
   },
   projects: {
     title: "Проекты",
@@ -269,7 +270,7 @@ const ru = {
     hours: "Подтверждённых часов",
     team: "Команда",
     contactAdmin: "Чтобы изменить данные организации, напишите администратору платформы.",
-    roles: { coordinator: "Координатор", head: "Руководитель" },
+    roles: { head: "Координатор организации" },
   },
   more: {
     title: "Ещё",
@@ -280,12 +281,12 @@ const ru = {
     organization: "Организация",
   },
   errors: {
-    not_staff: "Это доступно только команде организации.",
+    not_staff: "Это доступно только координаторам организации.",
     application_not_found: "Заявка не найдена.",
     invalid_transition: "Так изменить статус заявки нельзя.",
     mixed_projects: "Выберите заявки одного проекта.",
     own_application: "Свою заявку решает другой координатор.",
-    checkin_not_found: "Код не найден или относится к другой организации",
+    checkin_not_found: "Код не найден или относится к другому проекту",
     checkin_too_early: "Событие ещё не началось",
     checkin_closed: "Событие завершено или отменено",
     hours_not_offered: "Этот проект не начисляет волонтёрские часы.",
@@ -297,6 +298,9 @@ const ru = {
     project_has_applications: "У проекта есть заявки: его можно только отменить.",
     project_not_found: "Проект не найден.",
     whatsapp_required: "Перед публикацией добавьте ссылку на группу WhatsApp.",
+    field_not_allowed: "Это поле меняет координатор организации.",
+    capacity_below_taken: "Меньше, чем уже занято мест, поставить нельзя.",
+    not_assigned: "Этот человек не координатор этого проекта.",
   },} as const;
 
 type CoordinatorCopy = DictionaryShape<typeof ru>;
@@ -315,11 +319,11 @@ const kk: CoordinatorCopy = {
     organization: "Ұйым",
     profile: "Профиль",
     signOut: "Шығу",
-    role: { coordinator: "үйлестіруші", head: "басшы" },
+    role: { head: "ұйым үйлестірушісі" },
   },
   noOrganization: {
     title: "Сізді әлі ұйымға қоспады",
-    text: "Платформа әкімшісіне жазыңыз — ол сізді ұйым командасына қосады.",
+    text: "Платформа әкімшісіне жазыңыз — ол сізді ұйым үйлестірушісі етіп тағайындайды.",
     signOut: "Аккаунттан шығу",
   },
   common: {
@@ -410,7 +414,7 @@ const kk: CoordinatorCopy = {
     tooEarly: "Іс-шара әлі басталған жоқ",
     tooEarlyDate: "Іс-шара {date} басталады",
     closed: "Іс-шара аяқталды немесе тоқтатылды",
-    notFound: "Код табылмады немесе басқа ұйымға тиесілі",
+    notFound: "Код табылмады немесе басқа жобаға тиесілі",
     failed: "Белгілеу мүмкін болмады. Қайталап көріңіз.",
     tapToContinue: "Жалғастыру үшін басыңыз",
   },
@@ -467,7 +471,7 @@ const kk: CoordinatorCopy = {
     actions: "Жобамен әрекеттер",
     confirmOne: "Растау",
     confirmOneLabel: "Сағаттарды растау: {name}",
-    staffBar: "Сіз осы жоба ұйымының командасындасыз",
+    staffBar: "Сіз осы жоба ұйымының үйлестірушісісіз",
   },
   projects: {
     title: "Жобалар",
@@ -564,7 +568,7 @@ const kk: CoordinatorCopy = {
     hours: "Расталған сағат",
     team: "Команда",
     contactAdmin: "Ұйым деректерін өзгерту үшін платформа әкімшісіне жазыңыз.",
-    roles: { coordinator: "Үйлестіруші", head: "Басшы" },
+    roles: { head: "Ұйым үйлестірушісі" },
   },
   more: {
     title: "Тағы",
@@ -575,12 +579,12 @@ const kk: CoordinatorCopy = {
     organization: "Ұйым",
   },
   errors: {
-    not_staff: "Бұл тек ұйым командасына қолжетімді.",
+    not_staff: "Бұл тек ұйым үйлестірушілеріне қолжетімді.",
     application_not_found: "Өтінім табылмады.",
     invalid_transition: "Өтінім мәртебесін бұлай өзгертуге болмайды.",
     mixed_projects: "Бір жобаның өтінімдерін таңдаңыз.",
     own_application: "Өз өтініміңізді басқа үйлестіруші шешеді.",
-    checkin_not_found: "Код табылмады немесе басқа ұйымға тиесілі",
+    checkin_not_found: "Код табылмады немесе басқа жобаға тиесілі",
     checkin_too_early: "Іс-шара әлі басталған жоқ",
     checkin_closed: "Іс-шара аяқталды немесе тоқтатылды",
     hours_not_offered: "Бұл жоба еріктілік сағаттарын бермейді.",
@@ -592,6 +596,9 @@ const kk: CoordinatorCopy = {
     project_has_applications: "Жобада өтінімдер бар: оны тек тоқтатуға болады.",
     project_not_found: "Жоба табылмады.",
     whatsapp_required: "Жарияламас бұрын WhatsApp тобының сілтемесін қосыңыз.",
+    field_not_allowed: "Бұл өрісті ұйым үйлестірушісі өзгертеді.",
+    capacity_below_taken: "Орын санын бос емес орындар санынан аз қоюға болмайды.",
+    not_assigned: "Бұл адам осы жобаның үйлестірушісі емес.",
   },};
 
 const en: CoordinatorCopy = {
@@ -608,11 +615,11 @@ const en: CoordinatorCopy = {
     organization: "Organization",
     profile: "Profile",
     signOut: "Sign out",
-    role: { coordinator: "coordinator", head: "head" },
+    role: { head: "organization coordinator" },
   },
   noOrganization: {
     title: "You have not been added to an organization yet",
-    text: "Write to the platform administrator: they will add you to the organization's team.",
+    text: "Write to the platform administrator: they will appoint you organization coordinator.",
     signOut: "Sign out",
   },
   common: {
@@ -703,7 +710,7 @@ const en: CoordinatorCopy = {
     tooEarly: "The event has not started yet",
     tooEarlyDate: "The event starts on {date}",
     closed: "The event is over or cancelled",
-    notFound: "Code not found or it belongs to another organization",
+    notFound: "Code not found or it belongs to another project",
     failed: "Could not check in. Please try again.",
     tapToContinue: "Tap to continue",
   },
@@ -760,7 +767,7 @@ const en: CoordinatorCopy = {
     actions: "Project actions",
     confirmOne: "Confirm",
     confirmOneLabel: "Confirm hours: {name}",
-    staffBar: "You are on the team of this project's organization",
+    staffBar: "You are a coordinator of this project's organization",
   },
   projects: {
     title: "Projects",
@@ -857,7 +864,7 @@ const en: CoordinatorCopy = {
     hours: "Confirmed hours",
     team: "Team",
     contactAdmin: "To change the organization's details, write to the platform admin.",
-    roles: { coordinator: "Coordinator", head: "Head" },
+    roles: { head: "Organization coordinator" },
   },
   more: {
     title: "More",
@@ -868,12 +875,12 @@ const en: CoordinatorCopy = {
     organization: "Organization",
   },
   errors: {
-    not_staff: "Only the organization's team can do this.",
+    not_staff: "Only organization coordinators can do this.",
     application_not_found: "Application not found.",
     invalid_transition: "This status change is not possible.",
     mixed_projects: "Select applications of one project.",
     own_application: "Another coordinator decides on your own application.",
-    checkin_not_found: "Code not found or it belongs to another organization",
+    checkin_not_found: "Code not found or it belongs to another project",
     checkin_too_early: "The event has not started yet",
     checkin_closed: "The event is over or cancelled",
     hours_not_offered: "This project does not award volunteer hours.",
@@ -885,6 +892,9 @@ const en: CoordinatorCopy = {
     project_has_applications: "This project has applications: it can only be cancelled.",
     project_not_found: "Project not found.",
     whatsapp_required: "Add the WhatsApp group link before publishing.",
+    field_not_allowed: "Only an organization coordinator changes this field.",
+    capacity_below_taken: "Places cannot go below the places already taken.",
+    not_assigned: "This person is not a coordinator of this project.",
   },};
 
 export const coordinator = { ru, kk, en };

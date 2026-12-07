@@ -7,7 +7,7 @@ const { chromium, BASE, login, newContext, collectErrors, noHorizontalScroll } =
 const { db } = require('./db.cjs');
 const { writeQrVideo } = require('./fake-camera.cjs');
 const OUT = require('path').resolve(__dirname, '../..') + '/docs/screenshots/part-3';
-const HELP = 'coordinator.help@demo.qamqor.test';
+const HELP = 'head.help@demo.qamqor.test'; // the organization coordinator since Part 4b
 
 (async () => {
   const { data: projects } = await db.from('projects').select('id,title');

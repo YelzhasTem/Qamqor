@@ -12,14 +12,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Users who have not finished onboarding pick organizations first. (The
   // consent gate in src/middleware.ts runs before this.)
   if (!profile.onboarded_at) redirect("/organizations");
-  // Shell order: staff of an organization, then volunteers, then the platform
-  // admin. A coordinator profile without a staff membership gets one calm
-  // page instead of any staff screen; staff of a hidden organization get
-  // another one that says so.
+  // Shell choice: an organization coordinator gets the staff shell, the
+  // platform admin the admin shell, and everyone else the volunteer shell with
+  // its five tabs. A project coordinator is a volunteer, so they stay in the
+  // volunteer shell on the staff pages of their projects too. The only
+  // accounts left are coordinator accounts whose organization is missing or
+  // hidden: they get one calm page that says so.
   const membership = await getStaffMembership();
   if (membership) return <StaffShell membership={membership} profile={profile}>{children}</StaffShell>;
-  if (profile.role === "volunteer") return <VolunteerShell>{children}</VolunteerShell>;
   if (profile.role === "admin") return <AdminShell person={{ name: profile.full_name, avatarUrl: profile.avatar_url }}>{children}</AdminShell>;
+  if (profile.role === "volunteer") return <VolunteerShell>{children}</VolunteerShell>;
   if (await hasHiddenStaffOrganization()) return <HiddenOrganization />;
   return <NoOrganization />;
 }

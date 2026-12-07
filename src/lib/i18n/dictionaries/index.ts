@@ -8,6 +8,7 @@ import { marketing } from "@/lib/i18n/dictionaries/marketing";
 import { organizations } from "@/lib/i18n/dictionaries/organizations";
 import { personal } from "@/lib/i18n/dictionaries/personal";
 import { privacy } from "@/lib/i18n/dictionaries/privacy";
+import { roles } from "@/lib/i18n/dictionaries/roles";
 import { statuses } from "@/lib/i18n/dictionaries/statuses";
 import { volunteer } from "@/lib/i18n/dictionaries/volunteer";
 
@@ -22,6 +23,7 @@ function build(locale: Locale) {
     coordinator: coordinator[locale],
     personal: personal[locale],
     privacy: privacy[locale],
+    roles: roles[locale],
     admin: admin[locale],
   });
 }

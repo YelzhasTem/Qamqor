@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireRole, requireStaff } from "@/lib/auth";
+import { getCurrentProfile, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/actions/profile";
 import { toErrorCode } from "@/lib/errors";
@@ -48,8 +48,15 @@ export async function cancelApplicationAction(applicationId: string, projectId: 
   return { success: true };
 }
 
+// The staff actions below are open to whoever manages the project: an
+// organization coordinator or a coordinator of that project. The database
+// functions decide (public.manages_project) and answer not_staff to everyone
+// else, so the actions only make sure somebody is signed in and never redirect.
+
 function revalidateStaffScreens(projectId?: string | null) {
   revalidatePath("/cabinet");
+  revalidatePath("/coordinating");
+  revalidatePath("/dashboard");
   revalidatePath("/coordinator", "layout");
   if (projectId) {
     revalidatePath(`/projects/${projectId}`);
@@ -74,7 +81,7 @@ export type StaffApplicationStatus = (typeof staffStatuses)[number];
  * or nothing, capacity and allowed moves checked by the database.
  */
 export async function setApplicationStatusAction(applicationIds: string[], status: StaffApplicationStatus): Promise<ActionResult<{ count: number }>> {
-  await requireStaff();
+  if (!(await getCurrentProfile())) return { success: false, error: "not_authenticated" };
   if (!applicationIds.length || !staffStatuses.includes(status)) return { success: false, error: "invalid_input" };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("set_application_status", { application_ids: applicationIds, new_status: status });
@@ -93,7 +100,7 @@ export type CheckinActionResult =
  * has not started, the preview is returned too, so the screen can show its date.
  */
 export async function checkInAction(code: string): Promise<CheckinActionResult> {
-  await requireStaff();
+  if (!(await getCurrentProfile())) return { success: false, error: "not_authenticated" };
   const trimmed = code.trim();
   if (!trimmed) return { success: false, error: "checkin_not_found" };
   const supabase = await createClient();
@@ -116,7 +123,7 @@ export async function checkInAction(code: string): Promise<CheckinActionResult> 
  * pending value.
  */
 export async function setHoursAction(applicationIds: string[], decision: "confirm" | "reject", hours?: (number | null)[]): Promise<ActionResult<{ count: number }>> {
-  await requireStaff();
+  if (!(await getCurrentProfile())) return { success: false, error: "not_authenticated" };
   if (!applicationIds.length || (hours && hours.length !== applicationIds.length)) return { success: false, error: "invalid_input" };
   if (hours?.some((value) => value !== null && !Number.isFinite(value))) return { success: false, error: "invalid_input" };
   const supabase = await createClient();
@@ -133,11 +140,12 @@ export async function setHoursAction(applicationIds: string[], decision: "confir
 }
 
 /**
- * The head corrects confirmed hours with a reason (public.correct_hours);
- * 0 cancels them. The database checks the role, the reason and the range.
+ * An organization coordinator corrects confirmed hours with a reason
+ * (public.correct_hours); 0 cancels them. The database checks the role (a
+ * project coordinator gets not_head), the reason and the range.
  */
 export async function correctHoursAction(applicationId: string, hours: number, reason: string): Promise<ActionResult<{ total: number }>> {
-  await requireStaff();
+  if (!(await getCurrentProfile())) return { success: false, error: "not_authenticated" };
   if (!applicationId || !Number.isFinite(hours) || hours < 0) return { success: false, error: "invalid_input" };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("correct_hours", { application_id: applicationId, new_hours: hours, reason });

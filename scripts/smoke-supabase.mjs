@@ -4,9 +4,11 @@
 //   npm run test:supabase
 //
 // Since Part 3 every staff permission comes from organization_members, and
-// status changes, check-in and hours go through database functions. Each
-// permission of the old workflow is proved through the new path, and each old
-// direct path is shown to fail.
+// status changes, check-in and hours go through database functions. Since
+// Part 4b the only staff role is the organization coordinator (membership
+// role head): the client called `coordinator` here is one, and the retired
+// team role coordinator can no longer be stored. Each permission of the old
+// workflow is proved through the new path, and each old path is shown to fail.
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
 
@@ -69,7 +71,11 @@ try {
   const coordinatorEmail = await createUser("coordinator", { full_name: "Тестовый Координатор", role: "coordinator" }, "coordinator");
   const loneEmail = await createUser("lone", { full_name: "Координатор без организации" }, "coordinator");
   const adminEmail = await createUser("admin", { full_name: "Тестовый Администратор" }, "admin");
-  assert.ifError((await admin.from("organization_members").insert({ organization_id: organizationId, user_id: users.coordinator, role: "coordinator" })).error);
+  // Old path: the team role coordinator. Refused for every writer now.
+  const { error: retiredRoleError } = await admin.from("organization_members").insert({ organization_id: organizationId, user_id: users.coordinator, role: "coordinator" });
+  assert.equal(retiredRoleError?.code, "23514", "The team role coordinator must not be stored");
+  // New path: an organization coordinator (role head).
+  assert.ifError((await admin.from("organization_members").insert({ organization_id: organizationId, user_id: users.coordinator, role: "head" })).error);
   assert.ifError((await admin.from("organization_members").insert({ organization_id: organizationId, user_id: users.volunteer, role: "volunteer" })).error);
 
   assert.ifError((await volunteer.auth.signInWithPassword({ email: volunteerEmail, password })).error);
@@ -86,9 +92,9 @@ try {
   const { error: noOrgError } = await coordinator.from("projects").insert(projectRow({ organization_id: null })).select("id").single();
   assert(noOrgError, "A project without an organization must be refused");
   const { error: loneError } = await loneCoordinator.from("projects").insert(projectRow({ coordinator_id: users.lone })).select("id").single();
-  assert(loneError, "A coordinator who is not staff of the organization must not create its projects");
+  assert(loneError, "A coordinator account that is not an organization coordinator must not create the organization's projects");
 
-  // New path: staff create a draft in their organization.
+  // New path: an organization coordinator creates a draft in their organization.
   const { data: project, error: projectError } = await coordinator.from("projects").insert(projectRow()).select("id").single();
   assert.ifError(projectError);
 
@@ -180,7 +186,7 @@ try {
   assert.equal(deletedVolunteer.user, null, "Administrator deletion must remove the Auth account");
   delete users.volunteer;
 
-  console.log("Supabase smoke test passed: auth without user cities, roles, organization staff, project create/publish/delete, private WhatsApp access, application, set_application_status, check_in, set_hours, achievement, certificate, refused direct writes and admin-only volunteer deletion.");
+  console.log("Supabase smoke test passed: auth without user cities, roles, the retired team role, organization coordinators, project create/publish/delete, private WhatsApp access, application, set_application_status, check_in, set_hours, achievement, certificate, refused direct writes and admin-only volunteer deletion.");
 } finally {
   for (const id of Object.values(users)) await admin.auth.admin.deleteUser(id);
   if (organizationId) {

@@ -1,13 +1,15 @@
 import "server-only";
 
 import { cache } from "react";
+import { getManagedStats, type ProjectAccess } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { almatyDayKey } from "@/lib/datetime";
 import type { Database } from "@/types/database";
 
-// Reads for the staff screens. Every query runs as the signed-in staff member,
-// so RLS and the staff functions decide what comes back; nothing here filters
-// by coordinator_id.
+// Reads for the staff screens. Every query runs as the signed-in person, so
+// RLS and the database functions decide what comes back; nothing here filters
+// by coordinator_id. The organization_* functions answer organization
+// coordinators only; the project_* functions answer whoever manages the project.
 
 type ApplicationStatus = Database["public"]["Enums"]["application_status"];
 type HoursStatus = Database["public"]["Enums"]["hour_status"];
@@ -63,8 +65,59 @@ export const getOrganizationProjects = cache(async (organizationId: string): Pro
   });
 });
 
+export type ManagedProject = StaffProject & {
+  access: ProjectAccess;
+  organizationId: string | null;
+  organizationName: string;
+};
+
+/**
+ * Every project the caller manages with its counts, the capacity and the
+ * organization's name: all projects of the organization for an organization
+ * coordinator, the assigned ones for a project coordinator. The list comes
+ * from public.managed_project_stats; the rows themselves pass RLS.
+ */
+export const getManagedProjects = cache(async (): Promise<ManagedProject[]> => {
+  const stats = await getManagedStats();
+  if (!stats.length) return [];
+  const supabase = await createClient();
+  const ids = stats.map((row) => row.projectId);
+  const rows: (Pick<ProjectRow, "id" | "title" | "status" | "start_date" | "end_date" | "address" | "format" | "required_volunteers" | "volunteer_hours" | "city" | "organization_id"> & { organizations: { name: string } | null })[] = [];
+  // Ids go into the query string, so they are sent in chunks.
+  for (let index = 0; index < ids.length; index += 100) {
+    const { data } = await supabase
+      .from("projects")
+      .select("id, title, status, start_date, end_date, address, format, required_volunteers, volunteer_hours, city, organization_id, organizations(name)")
+      .in("id", ids.slice(index, index + 100));
+    rows.push(...(data ?? []));
+  }
+  const byProject = new Map(stats.map((row) => [row.projectId, row]));
+  return rows
+    .map((project) => {
+      const row = byProject.get(project.id)!;
+      const counts: ProjectCounts = { pending: row.pending, approved: row.approved, attended: row.attended, completed: row.completed, rejected: row.rejected, pendingHours: row.pendingHours };
+      const taken = counts.approved + counts.attended + counts.completed;
+      const { organizations, organization_id: organizationId, ...rest } = project;
+      return {
+        ...rest,
+        counts,
+        taken,
+        free: Math.max(project.required_volunteers - taken, 0),
+        access: row.access,
+        organizationId,
+        organizationName: organizations?.name ?? "",
+      };
+    })
+    .sort((a, b) => a.start_date.localeCompare(b.start_date));
+});
+
+/** One project the caller manages, or null. */
+export async function getManagedProject(projectId: string) {
+  return (await getManagedProjects()).find((project) => project.id === projectId) ?? null;
+}
+
 /** Published projects that have not ended, nearest first. */
-export function openProjects(projects: StaffProject[], now = Date.now()) {
+export function openProjects<T extends StaffProject>(projects: T[], now = Date.now()) {
   return projects
     .filter((project) => project.status === "published" && new Date(project.end_date).getTime() > now)
     .sort((a, b) => a.start_date.localeCompare(b.start_date));
@@ -112,6 +165,50 @@ export async function getPhones(organizationId: string, ids: string[]) {
   return phones;
 }
 
+/**
+ * Names, avatars and platform confirmed hours of the people who applied to
+ * one project (public.project_people), for whoever manages it.
+ */
+export async function getProjectPeople(projectId: string) {
+  const people = new Map<string, PersonSummary & { confirmedHours: number }>();
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("project_people", { target_project: projectId });
+  for (const row of data ?? []) {
+    people.set(row.id, { id: row.id, name: row.full_name, avatarUrl: row.avatar_url, confirmedHours: Number(row.confirmed_hours ?? 0) });
+  }
+  return people;
+}
+
+/**
+ * Phones through public.project_phones: only people whose application to
+ * this project is approved, attended or completed. Never e-mail.
+ */
+export async function getProjectPhones(projectId: string) {
+  const phones = new Map<string, string>();
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("project_phones", { target_project: projectId });
+  for (const row of data ?? []) if (row.phone) phones.set(row.id, row.phone);
+  return phones;
+}
+
+/**
+ * Project coordinators by project through public.project_coordinators_of,
+ * which answers only for projects the caller manages. Sorted by name.
+ */
+export async function getProjectCoordinators(projectIds: string[]) {
+  const byProject = new Map<string, PersonSummary[]>();
+  if (!projectIds.length) return byProject;
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("project_coordinators_of", { project_ids: [...new Set(projectIds)] });
+  for (const row of data ?? []) {
+    const list = byProject.get(row.project_id) ?? [];
+    list.push({ id: row.user_id, name: row.full_name, avatarUrl: row.avatar_url });
+    byProject.set(row.project_id, list);
+  }
+  for (const list of byProject.values()) list.sort((a, b) => a.name.localeCompare(b.name));
+  return byProject;
+}
+
 function personOf(people: Map<string, PersonSummary>, id: string): PersonSummary {
   const person = people.get(id);
   return person ? { id, name: person.name, avatarUrl: person.avatarUrl } : { id, name: "", avatarUrl: null };
@@ -131,9 +228,9 @@ export type StaffApplication = {
 };
 
 /** Every application of one project with names, experience, hours and corrections. */
-export async function getProjectApplications(projectId: string, organizationId: string): Promise<StaffApplication[]> {
+export async function getProjectApplications(projectId: string): Promise<StaffApplication[]> {
   const supabase = await createClient();
-  const [{ data: applications }, { data: hours }, { data: corrections }] = await Promise.all([
+  const [{ data: applications }, { data: hours }, { data: corrections }, people] = await Promise.all([
     supabase
       .from("project_applications")
       .select("id, project_id, volunteer_id, status, applied_at, checked_in_at")
@@ -147,13 +244,12 @@ export async function getProjectApplications(projectId: string, organizationId: 
       .eq("project_id", projectId)
       .order("corrected_at", { ascending: false })
       .limit(5000),
+    getProjectPeople(projectId),
   ]);
   const latestCorrection = new Map<string, { at: string; reason: string }>();
   for (const row of corrections ?? []) {
     if (!latestCorrection.has(row.volunteer_id)) latestCorrection.set(row.volunteer_id, { at: row.corrected_at, reason: row.reason });
   }
-  const ids = (applications ?? []).map((row) => row.volunteer_id);
-  const people = await getPeople(organizationId, ids);
   const hoursByVolunteer = new Map((hours ?? []).map((row) => [row.volunteer_id, row]));
   return (applications ?? []).map((row) => {
     const hoursRow = hoursByVolunteer.get(row.volunteer_id);

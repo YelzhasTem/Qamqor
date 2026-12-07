@@ -94,5 +94,26 @@ export function buildProjectSchema(m: ProjectValidationMessages) {
   });
 }
 
+/**
+ * What a project coordinator may change: description, requirements, start,
+ * end, address and the number of places. The database refuses every other
+ * field anyway (trigger projects_guard_fields).
+ */
+export function buildCoordinatorProjectSchema(m: ProjectValidationMessages, options: { addressRequired?: boolean } = {}) {
+  return z.object({
+    description: z.string().trim().min(20, m.descriptionShort).max(6000, m.descriptionLong),
+    address: z.string().trim().max(300, m.addressLong).optional().or(z.literal("")),
+    start_date: z.string().min(1, m.start),
+    end_date: z.string().min(1, m.end),
+    required_volunteers: z.coerce.number({ error: m.capacity }).int(m.capacity).min(1, m.capacity).max(100000, m.capacity),
+    requirements: z.string().trim().max(2000, m.requirementsLong).optional().or(z.literal("")),
+  }).superRefine((data, ctx) => {
+    if (data.start_date && data.end_date && data.end_date <= data.start_date) ctx.addIssue({ code: "custom", message: m.endBeforeStart, path: ["end_date"] });
+    // The format is not theirs to change; an offline project keeps an address.
+    if (options.addressRequired && !data.address) ctx.addIssue({ code: "custom", message: m.address, path: ["address"] });
+  });
+}
+
 /** Server-side check of the project form (Russian messages; the action only reports invalid_input). */
 export const projectSchema = buildProjectSchema(coordinator.ru.form.validation);
+export const coordinatorProjectSchema = buildCoordinatorProjectSchema(coordinator.ru.form.validation);

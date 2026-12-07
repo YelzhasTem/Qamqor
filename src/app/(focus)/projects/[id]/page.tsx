@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProjectDetailsView } from "@/components/projects/project-details-view";
-import { getCurrentProfile, getStaffMembership } from "@/lib/auth";
+import { getCurrentProfile, getProjectAccess } from "@/lib/auth";
 import { getServerDictionary } from "@/lib/i18n/server";
 import { getProjectById } from "@/lib/queries/projects";
 import { createClient } from "@/lib/supabase/server";
@@ -14,10 +14,13 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [project, profile, membership] = await Promise.all([getProjectById(id), getCurrentProfile(), getStaffMembership()]);
+  const [project, profile, access] = await Promise.all([getProjectById(id), getCurrentProfile(), getProjectAccess(id)]);
   if (!project) notFound();
-  // Staff of the project's organization get a bar that leads to the staff page.
-  const manages = Boolean(membership && project.organization_id && membership.organization.id === project.organization_id);
+  // An organization coordinator of the project's organization gets a bar that
+  // leads to the staff page. A project coordinator keeps the volunteer bar
+  // (they may take part themselves) with one line and a link above it.
+  const manages = access === "organization";
+  const coordinates = access === "project";
 
   const supabase = await createClient();
   const organization = project.organization_id
@@ -67,7 +70,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         open,
       }}
       organization={organization ? { name: organization.name, logoUrl: organization.logo_url } : null}
-      viewer={profile ? { role: profile.role, isMember, manages } : null}
+      viewer={profile ? { role: profile.role, isMember, manages, coordinates } : null}
       initialApplication={application}
       whatsappGroupUrl={whatsappGroupUrl}
     />

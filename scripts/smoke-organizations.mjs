@@ -1,6 +1,10 @@
-// Access checks for organizations and membership, run as an ordinary volunteer
-// and as an anonymous visitor through the public API, exactly as any client
-// (web or native) would call it. LOCAL stack only.
+// Access checks for organizations, membership and the three roles (volunteer,
+// project coordinator, organization coordinator), run through the public API
+// exactly as any client (web or native) would call it. LOCAL stack only.
+//
+// Since Part 4b the client called `coordinator` is an organization coordinator
+// (membership role head); the team role coordinator is retired. Project
+// coordinators are volunteers with a row in project_coordinators.
 //
 //   npm run test:access
 import assert from "node:assert/strict";
@@ -59,7 +63,7 @@ try {
   assert.ifError(coordinatorError);
   const coordinatorId = coordinatorUser.user.id;
   createdUsers.push(coordinatorId);
-  assert.ifError((await admin.from("organization_members").insert({ organization_id: activeOrg, user_id: coordinatorId, role: "coordinator" })).error);
+  assert.ifError((await admin.from("organization_members").insert({ organization_id: activeOrg, user_id: coordinatorId, role: "head" })).error);
 
   assert.ifError((await volunteer.auth.signInWithPassword({ email: `access-volunteer-${suffix}@example.test`, password })).error);
   assert.ifError((await coordinator.auth.signInWithPassword({ email: `access-coordinator-${suffix}@example.test`, password })).error);
@@ -159,18 +163,18 @@ try {
     assert.equal(data.length, 0);
   });
 
-  await check("coordinator cannot leave through leave_organization", async () => {
+  await check("an organization coordinator cannot leave through leave_organization", async () => {
     const { error } = await coordinator.rpc("leave_organization", { target: activeOrg });
-    assert(error, "coordinator leave must fail");
+    assert(error, "organization coordinator leave must fail");
     assert.equal(error.code, "42501");
     const { data } = await admin.from("organization_members").select("role").eq("organization_id", activeOrg).eq("user_id", coordinatorId).single();
-    assert.equal(data.role, "coordinator");
+    assert.equal(data.role, "head");
   });
 
   // Applications, check-in codes, apply_to_project, leave_organization, feed.
 
-  // The coordinator account becomes a coordinator profile for the checks below
-  // (approving applications and "not a volunteer").
+  // The organization coordinator's account gets the coordinator profile role
+  // for the checks below (approving applications and "not a volunteer").
   assert.ifError((await admin.from("profiles").update({ role: "coordinator" }).eq("id", coordinatorId)).error);
 
   const extraVolunteer = async (label) => {
@@ -402,11 +406,11 @@ try {
   const statusOf = async (id) => (await admin.from("project_applications").select("status, checkin_code, checked_in_at, checked_in_by").eq("id", id).single()).data;
   const setStatus = (client, ids, status) => client.rpc("set_application_status", { application_ids: ids, new_status: status });
   // Starts an hour ago (check-in open today) unless told otherwise.
-  const staffProject = async (client, ownerId, label, { capacity = 5, hours = 2, startsInHours = -1, publish = true } = {}) => {
+  const staffProject = async (client, ownerId, label, { capacity = 5, hours = 2, startsInHours = -1, publish = true, org = activeOrg } = {}) => {
     const start = Date.now() + startsInHours * 3_600_000;
     const { data, error } = await client.from("projects").insert({
       coordinator_id: ownerId,
-      organization_id: activeOrg,
+      organization_id: org,
       title: `Access staff ${label} ${suffix}`.slice(0, 160),
       description: "Temporary project for the staff access checks.",
       category: "Другое",
@@ -432,7 +436,7 @@ try {
 
   const otherOrg = await createOrg("active", "other");
   const colleague = await staffUser("head", activeOrg, "head");
-  const foreign = await staffUser("foreign", otherOrg, "coordinator");
+  const foreign = await staffUser("foreign", otherOrg, "head");
   const p3 = [];
   for (const label of ["v1", "v2", "v3", "v4", "v5", "v6"]) {
     const person = await extraVolunteer(`p3-${label}`);
@@ -454,7 +458,7 @@ try {
     expectError(await member.client.from("projects").insert({ ...base, organization_id: activeOrg, coordinator_id: member.id }), null, "volunteer");
   });
 
-  await check("a second staff member of the same organization manages a colleague's project", async () => {
+  await check("a second organization coordinator of the same organization manages a colleague's project", async () => {
     const { data: draft } = await colleague.client.from("projects").select("id, status").eq("id", draftProject).single();
     assert.equal(draft?.status, "draft");
     const { data: updated, error } = await colleague.client.from("projects").update({ title: `Access staff renamed ${suffix}` }).eq("id", draftProject).select("id");
@@ -570,19 +574,19 @@ try {
     expectError(await coordinator.rpc("set_hours", { application_ids: [eventApps[0], otherApp], decision: "reject" }), "mixed_projects", "mixed hours");
   });
 
-  await check("staff cannot approve or check in their own application", async () => {
+  await check("whoever manages a project cannot approve or check in their own application", async () => {
     const insider = p3[5];
     const project = await staffProject(coordinator, coordinatorId, "own");
     const own = await applyAs(insider, project);
-    // The volunteer later becomes staff of the same organization.
-    assert.ifError((await admin.from("organization_members").update({ role: "coordinator" }).eq("organization_id", activeOrg).eq("user_id", insider.id)).error);
+    // The volunteer later becomes a coordinator of that project.
+    assert.ifError((await coordinator.rpc("assign_project_coordinator", { target_project: project, target_user: insider.id })).error);
     expectError(await setStatus(insider.client, [own], "approved"), "own_application", "approve own");
     assert.ifError((await setStatus(coordinator, [own], "approved")).error);
     const code = (await statusOf(own)).checkin_code;
     expectError(await insider.client.rpc("check_in", { code }), "own_application", "check in own");
     expectError(await setStatus(insider.client, [own], "attended"), "own_application", "mark own");
     assert.equal((await statusOf(own)).status, "approved");
-    assert.ifError((await admin.from("organization_members").update({ role: "volunteer" }).eq("organization_id", activeOrg).eq("user_id", insider.id)).error);
+    assert.ifError((await coordinator.rpc("unassign_project_coordinator", { target_project: project, target_user: insider.id })).error);
   });
 
   await check("check_in works once, answers already for the second scan, and checkin_preview changes nothing", async () => {
@@ -709,7 +713,7 @@ try {
   });
 
   await check("staff of a hidden organization are not staff", async () => {
-    const hiddenStaff = await staffUser("hidden-staff", hiddenOrg, "coordinator");
+    const hiddenStaff = await staffUser("hidden-staff", hiddenOrg, "head");
     const { data } = await hiddenStaff.client.rpc("is_org_staff", { target_org: hiddenOrg });
     assert.equal(data, false);
     expectError(await hiddenStaff.client.rpc("organization_volunteers", { target_org: hiddenOrg }), "not_staff", "hidden");
@@ -833,7 +837,7 @@ try {
     expectError(await setStatus(coordinator, [early], "attended"), "checkin_too_early", "before the start day");
   });
 
-  await check("project covers: staff upload; a coordinator profile without a membership cannot", async () => {
+  await check("project covers: organization coordinators upload; a coordinator profile without a membership cannot", async () => {
     const png = new Blob([Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])], { type: "image/png" });
     const ok = await coordinator.storage.from("project-covers").upload(`${coordinatorId}/cover-${suffix}.png`, png, { contentType: "image/png" });
     assert.ifError(ok.error);
@@ -986,8 +990,8 @@ try {
   assert.ifError((await admin.from("profiles").update({ role: "admin" }).eq("id", platformAdmin.id)).error);
 
   await check("delete_my_account: staff and admins are refused (staff_cannot_delete_account)", async () => {
-    expectError(await coordinator.rpc("delete_my_account"), "staff_cannot_delete_account", "coordinator");
-    expectError(await colleague.client.rpc("delete_my_account"), "staff_cannot_delete_account", "head");
+    expectError(await coordinator.rpc("delete_my_account"), "staff_cannot_delete_account", "organization coordinator");
+    expectError(await colleague.client.rpc("delete_my_account"), "staff_cannot_delete_account", "second organization coordinator");
     expectError(await platformAdmin.client.rpc("delete_my_account"), "staff_cannot_delete_account", "admin");
     const { data } = await admin.from("profiles").select("id").in("id", [coordinatorId, colleague.id, platformAdmin.id]);
     assert.equal(data.length, 3);
@@ -1025,8 +1029,8 @@ try {
     assert.equal(Number(after), Number(before) + 1);
   });
 
-  await check("deleting a former coordinator keeps the projects they created", async () => {
-    const former = await staffUser("former", activeOrg, "coordinator");
+  await check("deleting a former organization coordinator keeps the projects they created", async () => {
+    const former = await staffUser("former", activeOrg, "head");
     const project = await staffProject(former.client, former.id, "kept", { publish: false });
     assert.ifError((await admin.from("organization_members").update({ role: "volunteer" }).eq("organization_id", activeOrg).eq("user_id", former.id)).error);
     assert.ifError((await admin.from("profiles").update({ role: "volunteer" }).eq("id", former.id)).error);
@@ -1067,39 +1071,45 @@ try {
     assert.equal((await statusOf(appId)).status, "pending", "existing applications are left alone");
   });
 
-  await check("set_org_staff refuses unknown and unconfirmed e-mails, admins and staff of another organization", async () => {
-    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: `nobody-${suffix}@example.test`, new_role: "coordinator" }), "user_not_found", "unknown");
+  await check("set_org_staff refuses unknown and unconfirmed e-mails, admins, organization coordinators of another organization and any role but head", async () => {
+    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: `nobody-${suffix}@example.test`, new_role: "head" }), "user_not_found", "unknown");
     const { data: unconfirmed } = await admin.auth.admin.createUser({ email: emailOf("unconfirmed"), password, email_confirm: false });
     createdUsers.push(unconfirmed.user.id);
-    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("unconfirmed"), new_role: "coordinator" }), "user_not_found", "unconfirmed");
-    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("platform-admin"), new_role: "coordinator" }), "cannot_appoint_admin", "admin");
-    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("foreign"), new_role: "coordinator" }), "already_staff_elsewhere", "staff elsewhere");
+    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("unconfirmed"), new_role: "head" }), "user_not_found", "unconfirmed");
+    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("platform-admin"), new_role: "head" }), "cannot_appoint_admin", "admin");
+    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("foreign"), new_role: "head" }), "already_staff_elsewhere", "organization coordinator elsewhere");
     expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-second"), new_role: "volunteer" }), "invalid_input", "volunteer role");
+    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-second"), new_role: "coordinator" }), "invalid_input", "the retired team role");
+    assert.equal((await admin.from("organization_members").select("role").eq("organization_id", teamOrg).eq("user_id", future.second.id)).data.length, 0);
   });
 
-  await check("a head appoints coordinators of their own organization only; coordinators and volunteers appoint nobody", async () => {
-    assert.ifError((await future.head.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-coordinator"), new_role: "coordinator" })).error);
-    const { data } = await admin.from("organization_members").select("role").eq("organization_id", teamOrg).eq("user_id", future.coordinator.id).single();
-    assert.equal(data.role, "coordinator");
+  await check("a head can no longer call set_org_staff: only the platform admin appoints organization coordinators", async () => {
+    // Old path (Part 4): a head appointed coordinators of their own organization.
+    expectError(await future.head.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-coordinator"), new_role: "coordinator" }), "not_allowed", "head appoints a coordinator");
     expectError(await future.head.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-second"), new_role: "head" }), "not_allowed", "head appoints a head");
-    expectError(await future.head.client.rpc("set_org_staff", { target_org: activeOrg, user_email: emailOf("team-second"), new_role: "coordinator" }), "not_allowed", "head of another organization");
-    expectError(await future.coordinator.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-second"), new_role: "coordinator" }), "not_allowed", "coordinator");
-    expectError(await member.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-second"), new_role: "coordinator" }), "not_allowed", "volunteer");
-    expectError(await future.head.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-head"), new_role: "coordinator" }), "not_allowed", "head demotes themselves");
+    expectError(await future.head.client.rpc("set_org_staff", { target_org: activeOrg, user_email: emailOf("team-second"), new_role: "head" }), "not_allowed", "head of another organization");
+    expectError(await member.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-second"), new_role: "head" }), "not_allowed", "volunteer");
+    expectError(await anon.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-second"), new_role: "head" }), null, "anon");
+    const { data } = await admin.from("organization_members").select("user_id, role").eq("organization_id", teamOrg);
+    assert.deepEqual(data, [{ user_id: future.head.id, role: "head" }]);
   });
 
-  await check("remove_org_staff: a head removes coordinators only, never a head or themselves; the admin removes anyone", async () => {
+  await check("remove_org_staff: only the platform admin, only organization coordinators; a head removes nobody", async () => {
+    assert.ifError((await platformAdmin.client.rpc("set_org_staff", { target_org: teamOrg, user_email: emailOf("team-coordinator"), new_role: "head" })).error);
+    // Old path (Part 4): a head removed coordinators of their own organization.
+    expectError(await future.head.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: future.coordinator.id }), "not_allowed", "head removes a colleague");
     expectError(await future.head.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: future.head.id }), "not_allowed", "head removes themselves");
-    expectError(await future.coordinator.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: future.head.id }), "not_allowed", "coordinator removes the head");
-    expectError(await future.head.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: member.id }), "not_in_team", "not in the team");
-    assert.ifError((await future.head.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: future.coordinator.id })).error);
+    expectError(await member.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: future.head.id }), "not_allowed", "volunteer");
+    expectError(await platformAdmin.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: member.id }), "not_in_team", "not in the team");
+    assert.ifError((await platformAdmin.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: future.coordinator.id })).error);
     const { data: membership } = await admin.from("organization_members").select("role").eq("organization_id", teamOrg).eq("user_id", future.coordinator.id).single();
     assert.equal(membership.role, "volunteer");
     const { data: profile } = await admin.from("profiles").select("role").eq("id", future.coordinator.id).single();
     assert.equal(profile.role, "volunteer");
     assert.equal((await future.coordinator.client.rpc("is_org_staff", { target_org: teamOrg })).data, false);
+    expectError(await platformAdmin.client.rpc("remove_org_staff", { target_org: teamOrg, target_user: future.coordinator.id }), "not_in_team", "a volunteer member is not in the team");
     // The person can be appointed again, now somewhere else.
-    assert.ifError((await platformAdmin.client.rpc("set_org_staff", { target_org: activeOrg, user_email: emailOf("team-coordinator"), new_role: "coordinator" })).error);
+    assert.ifError((await platformAdmin.client.rpc("set_org_staff", { target_org: activeOrg, user_email: emailOf("team-coordinator"), new_role: "head" })).error);
     assert.ifError((await platformAdmin.client.rpc("remove_org_staff", { target_org: activeOrg, target_user: future.coordinator.id })).error);
   });
 
@@ -1167,12 +1177,16 @@ try {
     return data.map((row) => Number(row.achievements.required_hours)).sort((a, b) => a - b);
   };
 
-  await check("correct_hours: only confirmed hours, only the head of the project's organization, with a reason of 5 characters or more", async () => {
+  await check("correct_hours: only confirmed hours, only an organization coordinator of the project's organization, with a reason of 5 characters or more", async () => {
     expectError(await colleague.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: "Ошибка в табеле" }), "hours_not_confirmed", "attended, not confirmed");
     assert.ifError((await coordinator.rpc("set_hours", { application_ids: [correctedApp], decision: "confirm" })).error);
     assert.deepEqual(await achievementsOf(corrected.id), [1, 10]);
-    expectError(await coordinator.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: "Ошибка в табеле" }), "not_head", "coordinator");
-    expectError(await otherHead.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: "Ошибка в табеле" }), "application_not_found", "head of another organization");
+    // Old path (Part 4): a team coordinator was refused with not_head. Now it is the project coordinator.
+    const projectCoordinator = await extraVolunteer("corrected-pc");
+    assert.ifError((await projectCoordinator.client.rpc("join_organization", { target: activeOrg })).error);
+    assert.ifError((await coordinator.rpc("assign_project_coordinator", { target_project: correctedEvent, target_user: projectCoordinator.id })).error);
+    expectError(await projectCoordinator.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: "Ошибка в табеле" }), "not_head", "project coordinator");
+    expectError(await otherHead.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: "Ошибка в табеле" }), "application_not_found", "organization coordinator of another organization");
     expectError(await corrected.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: "Ошибка в табеле" }), "application_not_found", "the volunteer");
     expectError(await anon.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: "Ошибка в табеле" }), null, "anon");
     expectError(await colleague.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 5, reason: " abc " }), "reason_too_short", "short reason");
@@ -1195,7 +1209,7 @@ try {
     assert.deepEqual(await achievementsOf(corrected.id), [1, 10]);
     const own = await corrected.client.from("hours_corrections").select("old_hours, new_hours, reason, corrected_by").eq("project_id", correctedEvent).order("corrected_at");
     assert.deepEqual(own.data.map((row) => [Number(row.old_hours), Number(row.new_hours), row.reason, row.corrected_by]), [[10, 6, "Ушёл раньше на четыре часа", colleague.id], [6, 12, "Остался на уборку", colleague.id]]);
-    assert.equal((await coordinator.from("hours_corrections").select("id").eq("project_id", correctedEvent)).data.length, 2, "staff of the organization read it");
+    assert.equal((await coordinator.from("hours_corrections").select("id").eq("project_id", correctedEvent)).data.length, 2, "organization coordinators read it");
     assert.equal((await otherHead.client.from("hours_corrections").select("id").eq("project_id", correctedEvent)).data.length, 0, "another organization does not");
     assert.equal((await member.client.from("hours_corrections").select("id").eq("project_id", correctedEvent)).data.length, 0, "another volunteer does not");
   });
@@ -1210,6 +1224,449 @@ try {
     assert.equal((await admin.from("certificates").select("id").eq("project_id", correctedEvent).eq("volunteer_id", corrected.id)).data.length, 0);
     assert.deepEqual(await achievementsOf(corrected.id), []);
     expectError(await colleague.client.rpc("correct_hours", { application_id: correctedApp, new_hours: 3, reason: "Ещё раз исправить" }), "hours_not_confirmed", "after cancelling");
+  });
+
+  // Part 4b: roles by project -------------------------------------------------------
+  //
+  // `coordinator` and `colleague` are organization coordinators of activeOrg,
+  // `foreign` of otherOrg. `pc` and `pc2` are volunteers who get assigned to
+  // projects; `bystander` is a volunteer member who never is.
+
+  const assign = (client, project, user) => client.rpc("assign_project_coordinator", { target_project: project, target_user: user });
+  const unassign = (client, project, user) => client.rpc("unassign_project_coordinator", { target_project: project, target_user: user });
+  const assignmentsOf = async (userId) => (await admin.from("project_coordinators").select("project_id").eq("user_id", userId)).data.map((row) => row.project_id).sort();
+  const accessOf = async (client, project) => (await client.rpc("project_access", { target_project: project })).data;
+
+  const pc = await extraVolunteer("pc");
+  const pc2 = await extraVolunteer("pc2");
+  const bystander = await extraVolunteer("pc-bystander");
+  for (const person of [pc, pc2, bystander]) assert.ifError((await person.client.rpc("join_organization", { target: activeOrg })).error);
+  const crew = [];
+  for (const label of ["c1", "c2", "c3", "c4", "c5"]) {
+    const person = await extraVolunteer(`pc-${label}`);
+    assert.ifError((await admin.from("profiles").update({ phone: `+7700444${String(crew.length).padStart(4, "0")}` }).eq("id", person.id)).error);
+    assert.ifError((await person.client.rpc("join_organization", { target: activeOrg })).error);
+    crew.push(person);
+  }
+  const pcEvent = await staffProject(coordinator, coordinatorId, "pc-event", { capacity: 4 });
+  const pcOther = await staffProject(coordinator, coordinatorId, "pc-other", { capacity: 4 });
+  const pcDraft = await staffProject(coordinator, coordinatorId, "pc-draft", { publish: false, startsInHours: 48 });
+  const pcOtherDraft = await staffProject(coordinator, coordinatorId, "pc-other-draft", { publish: false, startsInHours: 48 });
+  const pcApps = [];
+  for (const person of crew) pcApps.push(await applyAs(person, pcEvent));
+  const otherApps = [];
+  for (const person of crew.slice(0, 2)) otherApps.push(await applyAs(person, pcOther));
+  assert.ifError((await setStatus(coordinator, [otherApps[0]], "approved")).error);
+
+  await check("the team role coordinator can no longer be stored, by any path", async () => {
+    const person = await extraVolunteer("retired-role");
+    const insert = await admin.from("organization_members").insert({ organization_id: activeOrg, user_id: person.id, role: "coordinator" });
+    assert.equal(insert.error?.code, "23514", "insert with the service role");
+    assert.ifError((await person.client.rpc("join_organization", { target: activeOrg })).error);
+    const update = await admin.from("organization_members").update({ role: "coordinator" }).eq("organization_id", activeOrg).eq("user_id", person.id);
+    assert.equal(update.error?.code, "23514", "update with the service role");
+    const asAdmin = await platformAdmin.client.from("organization_members").update({ role: "coordinator" }).eq("organization_id", activeOrg).eq("user_id", person.id);
+    assert.equal(asAdmin.error?.code, "23514", "update as the platform admin");
+    expectError(await platformAdmin.client.rpc("set_org_staff", { target_org: activeOrg, user_email: `access-retired-role-${suffix}@example.test`, new_role: "coordinator" }), "invalid_input", "set_org_staff");
+    const { data } = await admin.from("organization_members").select("user_id").eq("role", "coordinator");
+    assert.equal(data.length, 0, "no membership stores the retired role");
+  });
+
+  await check("an organization coordinator assigns and unassigns; a project coordinator, a volunteer and an organization coordinator of another organization cannot", async () => {
+    expectError(await assign(bystander.client, pcEvent, pc.id), "not_allowed", "volunteer assigns");
+    expectError(await assign(pc.client, pcEvent, pc.id), "not_allowed", "volunteer assigns themselves");
+    expectError(await assign(foreign.client, pcEvent, pc.id), "not_allowed", "organization coordinator of another organization");
+    expectError(await assign(anon, pcEvent, pc.id), null, "anon");
+    expectError(await assign(coordinator, crypto.randomUUID(), pc.id), "not_allowed", "unknown project");
+    assert.deepEqual(await assignmentsOf(pc.id), []);
+
+    assert.ifError((await assign(coordinator, pcEvent, pc.id)).error);
+    // Assigning twice changes nothing, whoever of the organization coordinators repeats it.
+    assert.ifError((await assign(colleague.client, pcEvent, pc.id)).error);
+    const { data: rows } = await admin.from("project_coordinators").select("user_id, assigned_by").eq("project_id", pcEvent);
+    assert.deepEqual(rows, [{ user_id: pc.id, assigned_by: coordinatorId }]);
+
+    expectError(await assign(pc.client, pcEvent, pc2.id), "not_allowed", "project coordinator assigns");
+    expectError(await unassign(pc.client, pcEvent, pc.id), "not_allowed", "project coordinator unassigns");
+    expectError(await unassign(bystander.client, pcEvent, pc.id), "not_allowed", "volunteer unassigns");
+    expectError(await unassign(foreign.client, pcEvent, pc.id), "not_allowed", "another organization unassigns");
+    expectError(await unassign(coordinator, pcEvent, bystander.id), "not_assigned", "nobody to unassign");
+
+    // The table is written by the two functions only.
+    for (const [label, client] of [["project coordinator", pc.client], ["organization coordinator", coordinator], ["volunteer", bystander.client]]) {
+      const insert = await client.from("project_coordinators").insert({ project_id: pcOther, user_id: pc.id });
+      assert(insert.error, `${label} inserted an assignment directly`);
+      const remove = await client.from("project_coordinators").delete().eq("project_id", pcEvent).select("user_id");
+      assert(remove.error || (remove.data?.length ?? 0) === 0, `${label} deleted an assignment directly`);
+    }
+    assert.deepEqual(await assignmentsOf(pc.id), [pcEvent]);
+
+    assert.ifError((await assign(coordinator, pcOther, pc2.id)).error);
+    assert.ifError((await unassign(colleague.client, pcOther, pc2.id)).error);
+    assert.deepEqual(await assignmentsOf(pc2.id), []);
+    assert.ifError((await assign(coordinator, pcOther, pc2.id)).error);
+  });
+
+  await check("only a volunteer member of the project's organization with a volunteer account can be assigned (not_a_member)", async () => {
+    const nonMember = await extraVolunteer("pc-non-member");
+    expectError(await assign(coordinator, pcEvent, nonMember.id), "not_a_member", "not a member");
+    expectError(await assign(coordinator, pcEvent, colleague.id), "not_a_member", "an organization coordinator");
+    expectError(await assign(coordinator, pcEvent, coordinatorId), "not_a_member", "themselves");
+    expectError(await assign(coordinator, pcEvent, crypto.randomUUID()), "not_a_member", "unknown person");
+    // A member whose account is not a volunteer account.
+    const odd = await extraVolunteer("pc-odd");
+    assert.ifError((await odd.client.rpc("join_organization", { target: activeOrg })).error);
+    assert.ifError((await admin.from("profiles").update({ role: "coordinator" }).eq("id", odd.id)).error);
+    expectError(await assign(coordinator, pcEvent, odd.id), "not_a_member", "not a volunteer account");
+    assert.deepEqual((await admin.from("project_coordinators").select("user_id").eq("project_id", pcEvent)).data, [{ user_id: pc.id }]);
+  });
+
+  await check("project_access and managed_project_stats tell the two kinds of access apart", async () => {
+    assert.equal(await accessOf(coordinator, pcEvent), "organization");
+    assert.equal(await accessOf(pc.client, pcEvent), "project");
+    assert.equal(await accessOf(pc.client, pcOther), null);
+    assert.equal(await accessOf(bystander.client, pcEvent), null);
+    assert.equal(await accessOf(foreign.client, pcEvent), null);
+    expectError(await anon.rpc("project_access", { target_project: pcEvent }), null, "anon");
+    expectError(await anon.rpc("managed_project_stats"), null, "anon stats");
+    // The helper that takes any user is not callable by clients.
+    expectError(await pc.client.rpc("project_access_for", { target_project: pcEvent, target_user: coordinatorId }), null, "project_access_for");
+
+    const { data: mine, error } = await pc.client.rpc("managed_project_stats");
+    assert.ifError(error);
+    assert.deepEqual(mine.map((row) => [row.project_id, row.access, Number(row.pending)]), [[pcEvent, "project", 5]]);
+    const { data: led } = await coordinator.rpc("managed_project_stats");
+    assert(led.some((row) => row.project_id === pcEvent) && led.some((row) => row.project_id === pcOtherDraft));
+    assert(led.every((row) => row.access === "organization"));
+    const { data: orgRows } = await coordinator.rpc("organization_project_stats", { target_org: activeOrg });
+    assert.equal(led.length, orgRows.length, "an organization coordinator manages exactly the organization's projects");
+    assert.deepEqual((await bystander.client.rpc("managed_project_stats")).data, []);
+  });
+
+  await check("a project coordinator approves, rejects, marks, checks in by code and confirms hours in their project", async () => {
+    assert.ifError((await setStatus(pc.client, pcApps.slice(0, 3), "approved")).error);
+    assert.ifError((await setStatus(pc.client, [pcApps[3]], "rejected")).error);
+    assert.ifError((await setStatus(pc.client, [pcApps[0]], "attended")).error);
+    assert.equal((await statusOf(pcApps[0])).checked_in_by, pc.id);
+    assert.ifError((await setStatus(pc.client, [pcApps[0]], "approved")).error);
+    const code = (await statusOf(pcApps[1])).checkin_code;
+    const preview = await pc.client.rpc("checkin_preview", { code });
+    assert.ifError(preview.error);
+    assert.equal(preview.data.outcome, "ready");
+    const checked = await pc.client.rpc("check_in", { code });
+    assert.ifError(checked.error);
+    assert.equal(checked.data.outcome, "checked_in");
+    assert.ifError((await pc.client.rpc("set_hours", { application_ids: [pcApps[1]], decision: "confirm" })).error);
+    assert.equal((await statusOf(pcApps[1])).status, "completed");
+    const { data: hours } = await admin.from("volunteer_hours").select("status, confirmed_by").eq("project_id", pcEvent).eq("volunteer_id", crew[1].id).single();
+    assert.deepEqual(hours, { status: "confirmed", confirmed_by: pc.id });
+    assert.equal((await pc.client.from("project_applications").select("id").eq("project_id", pcEvent)).data.length, 5);
+    assert.equal((await pc.client.from("volunteer_hours").select("id").eq("project_id", pcEvent)).data.length, 1);
+    assert.equal((await pc.client.from("project_whatsapp_groups").select("project_id").eq("project_id", pcEvent)).data.length, 1, "they read the chat link of their project");
+  });
+
+  await check("they are refused in another project of the same organization, and its code answers checkin_not_found like an unknown one", async () => {
+    const otherCode = (await statusOf(otherApps[0])).checkin_code;
+    assert(otherCode);
+    expectError(await setStatus(pc.client, [otherApps[1]], "approved"), "application_not_found", "approve");
+    expectError(await setStatus(pc.client, [otherApps[1]], "rejected"), "application_not_found", "reject");
+    expectError(await setStatus(pc.client, [otherApps[0]], "attended"), "application_not_found", "mark");
+    const byCode = await pc.client.rpc("check_in", { code: otherCode });
+    const unknown = await pc.client.rpc("check_in", { code: "unknown-code-000000000000000" });
+    assert.equal(byCode.error?.message, "checkin_not_found");
+    assert.deepEqual([byCode.error?.message, byCode.error?.code], [unknown.error?.message, unknown.error?.code], "same answer as an unknown code");
+    expectError(await pc.client.rpc("checkin_preview", { code: otherCode }), "checkin_not_found", "preview");
+    expectError(await pc.client.rpc("set_hours", { application_ids: [otherApps[0]], decision: "confirm" }), "application_not_found", "hours");
+    assert.equal((await pc.client.from("project_applications").select("id").eq("project_id", pcOther)).data.length, 0, "applications");
+    assert.equal((await pc.client.from("project_applications").select("id").eq("checkin_code", otherCode)).data.length, 0, "code lookup");
+    assert.equal((await pc.client.from("volunteer_hours").select("id").eq("project_id", pcOther)).data.length, 0, "hours rows");
+    assert.equal((await pc.client.from("project_whatsapp_groups").select("project_id").eq("project_id", pcOther)).data.length, 0, "chat link");
+    assert.deepEqual([(await statusOf(otherApps[0])).status, (await statusOf(otherApps[1])).status], ["approved", "pending"]);
+    // The organization coordinator still checks that code in.
+    assert.equal((await colleague.client.rpc("checkin_preview", { code: otherCode })).data.outcome, "ready");
+  });
+
+  await check("they read the draft they are assigned to and no other draft", async () => {
+    assert.ifError((await assign(coordinator, pcDraft, pc.id)).error);
+    const { data } = await pc.client.from("projects").select("id, status").in("id", [pcDraft, pcOtherDraft]);
+    assert.deepEqual(data, [{ id: pcDraft, status: "draft" }]);
+    assert.equal((await bystander.client.from("projects").select("id").in("id", [pcDraft, pcOtherDraft])).data.length, 0);
+    assert.equal((await coordinator.from("projects").select("id").in("id", [pcDraft, pcOtherDraft])).data.length, 2);
+  });
+
+  await check("they read names and phones for their project only, under the same phone rule as before", async () => {
+    // pcApps: 0 approved, 1 completed, 2 approved, 3 rejected, 4 pending.
+    const people = await pc.client.rpc("project_people", { target_project: pcEvent });
+    assert.ifError(people.error);
+    assert.deepEqual(people.data.map((row) => row.id).sort(), crew.map((person) => person.id).sort());
+    assert.deepEqual(Object.keys(people.data[0]).sort(), ["avatar_url", "confirmed_hours", "full_name", "id"]);
+    assert.equal(Number(people.data.find((row) => row.id === crew[1].id).confirmed_hours), 2);
+    const phones = await pc.client.rpc("project_phones", { target_project: pcEvent });
+    assert.ifError(phones.error);
+    assert.deepEqual(phones.data.map((row) => row.id).sort(), crew.slice(0, 3).map((person) => person.id).sort(), "pending and rejected applicants expose no phone");
+    assert.deepEqual(Object.keys(phones.data[0]).sort(), ["id", "phone"]);
+    for (const row of [...people.data, ...phones.data]) {
+      assert(!Object.values(row).some((value) => typeof value === "string" && value.includes("@example.test")), "no e-mail value");
+    }
+    // Nothing about another project, even of the same organization.
+    expectError(await pc.client.rpc("project_people", { target_project: pcOther }), "not_staff", "names of another project");
+    expectError(await pc.client.rpc("project_phones", { target_project: pcOther }), "not_staff", "phones of another project");
+    for (const [label, client] of [["volunteer", bystander.client], ["another organization", foreign.client]]) {
+      expectError(await client.rpc("project_people", { target_project: pcEvent }), "not_staff", `${label} names`);
+      expectError(await client.rpc("project_phones", { target_project: pcEvent }), "not_staff", `${label} phones`);
+    }
+    expectError(await anon.rpc("project_people", { target_project: pcEvent }), null, "anon names");
+    expectError(await anon.rpc("project_phones", { target_project: pcEvent }), null, "anon phones");
+    assert.equal((await pc.client.from("profiles").select("phone").eq("id", crew[0].id)).data.length, 0, "profiles stays readable by its owner only");
+    // The organization coordinator gets the same answer for the project.
+    assert.equal((await coordinator.rpc("project_phones", { target_project: pcEvent })).data.length, 3);
+    assert.equal((await coordinator.rpc("project_people", { target_project: pcEvent })).data.length, 5);
+  });
+
+  await check("they cannot read membership rows, organization_volunteers, organization_summary, organization_people, organization_phones or organization_project_stats", async () => {
+    const { data: members } = await pc.client.from("organization_members").select("user_id").eq("organization_id", activeOrg);
+    assert.deepEqual(members.map((row) => row.user_id), [pc.id], "only their own membership row");
+    const ids = crew.map((person) => person.id);
+    for (const [fn, args] of [
+      ["organization_volunteers", { target_org: activeOrg }],
+      ["organization_summary", { target_org: activeOrg }],
+      ["organization_people", { target_org: activeOrg, person_ids: ids }],
+      ["organization_phones", { target_org: activeOrg, person_ids: ids }],
+      ["organization_project_stats", { target_org: activeOrg }],
+    ]) {
+      expectError(await pc.client.rpc(fn, args), "not_staff", fn);
+    }
+    assert.equal((await pc.client.rpc("is_org_staff", { target_org: activeOrg })).data, false);
+  });
+
+  await check("project_coordinators: the assigned person reads their own rows, organization coordinators all rows of their projects, nobody else anything", async () => {
+    assert.ifError((await assign(coordinator, pcEvent, pc2.id)).error);
+    const { data: own } = await pc.client.from("project_coordinators").select("project_id, user_id");
+    assert.deepEqual(own.map((row) => [row.project_id, row.user_id]).sort(), [[pcDraft, pc.id], [pcEvent, pc.id]].sort(), "own rows only, not the colleague's");
+    const { data: led } = await colleague.client.from("project_coordinators").select("user_id").eq("project_id", pcEvent);
+    assert.deepEqual(led.map((row) => row.user_id).sort(), [pc.id, pc2.id].sort());
+    assert.equal((await foreign.client.from("project_coordinators").select("user_id").eq("project_id", pcEvent)).data.length, 0);
+    assert.equal((await bystander.client.from("project_coordinators").select("user_id").eq("project_id", pcEvent)).data.length, 0);
+    const anonymous = await anon.from("project_coordinators").select("user_id").limit(1);
+    assert(anonymous.error || (anonymous.data?.length ?? 0) === 0, "anon reads no assignments");
+    // Names of the coordinators, for whoever manages the project; other projects are left out.
+    const { data: names, error } = await pc.client.rpc("project_coordinators_of", { project_ids: [pcEvent, pcOther] });
+    assert.ifError(error);
+    assert.deepEqual(names.map((row) => [row.project_id, row.full_name]), [[pcEvent, "Access pc"], [pcEvent, "Access pc2"]]);
+    const { data: all } = await coordinator.rpc("project_coordinators_of", { project_ids: [pcEvent, pcOther] });
+    assert.equal(all.length, 3);
+    assert.deepEqual((await bystander.client.rpc("project_coordinators_of", { project_ids: [pcEvent] })).data, []);
+    assert.deepEqual((await foreign.client.rpc("project_coordinators_of", { project_ids: [pcEvent] })).data, []);
+    assert.ifError((await unassign(coordinator, pcEvent, pc2.id)).error);
+  });
+
+  await check("they change each of the six allowed fields and are refused title, status, hours, organization_id and every other field", async () => {
+    const allowed = {
+      description: "Changed by the project coordinator in the access checks.",
+      requirements: "Closed shoes",
+      start_date: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+      end_date: new Date(Date.now() + 7 * 3_600_000).toISOString(),
+      address: "Changed address",
+      required_volunteers: 6,
+    };
+    for (const [key, value] of Object.entries(allowed)) {
+      const { data, error } = await pc.client.from("projects").update({ [key]: value }).eq("id", pcEvent).select("id");
+      assert.ifError(error);
+      assert.equal(data.length, 1, key);
+    }
+    const { data: changed } = await admin.from("projects").select("description, requirements, address, required_volunteers, start_date, end_date").eq("id", pcEvent).single();
+    assert.deepEqual([changed.description, changed.requirements, changed.address, changed.required_volunteers], [allowed.description, allowed.requirements, allowed.address, 6]);
+    assert.equal(new Date(changed.start_date).getTime(), new Date(allowed.start_date).getTime());
+    assert.equal(new Date(changed.end_date).getTime(), new Date(allowed.end_date).getTime());
+
+    const { data: before } = await admin.from("projects").select("*").eq("id", pcEvent).single();
+    for (const [label, patch] of [
+      ["title", { title: "Hijacked" }],
+      ["status", { status: "cancelled" }],
+      ["volunteer_hours", { volunteer_hours: 9 }],
+      ["organization_id", { organization_id: otherOrg }],
+      ["coordinator_id", { coordinator_id: pc.id }],
+      ["category", { category: "Экология" }],
+      ["city", { city: "Астана" }],
+      ["format", { format: "online" }],
+      ["benefits", { benefits: ["meals"] }],
+      ["cover_url", { cover_url: "https://example.test/cover.png" }],
+      ["an allowed and a closed field together", { address: "Mixed", title: "Mixed" }],
+    ]) {
+      expectError(await pc.client.from("projects").update(patch).eq("id", pcEvent).select("id"), "field_not_allowed", label);
+    }
+    const { data: after } = await admin.from("projects").select("*").eq("id", pcEvent).single();
+    assert.deepEqual(after, before, "a refused update changes nothing");
+    // Another project of the organization: not even the open fields.
+    assert.equal((await pc.client.from("projects").update({ address: "Not mine" }).eq("id", pcOther).select("id")).data.length, 0);
+    // The organization coordinator changes the closed fields.
+    const { data: renamed, error } = await coordinator.from("projects").update({ title: `Access staff pc-event renamed ${suffix}`, volunteer_hours: 2 }).eq("id", pcEvent).select("id");
+    assert.ifError(error);
+    assert.equal(renamed.length, 1);
+  });
+
+  await check("places cannot go below the places taken, for a project coordinator, an organization coordinator or the service role", async () => {
+    // Taken: 0 and 2 approved, 1 completed.
+    for (const [label, client] of [["project coordinator", pc.client], ["organization coordinator", coordinator], ["service role", admin]]) {
+      expectError(await client.from("projects").update({ required_volunteers: 2 }).eq("id", pcEvent).select("id"), "capacity_below_taken", label);
+    }
+    assert.equal((await admin.from("projects").select("required_volunteers").eq("id", pcEvent).single()).data.required_volunteers, 6);
+    assert.ifError((await pc.client.from("projects").update({ required_volunteers: 3 }).eq("id", pcEvent)).error);
+    assert.ifError((await coordinator.from("projects").update({ required_volunteers: 4 }).eq("id", pcEvent)).error);
+    assert.equal((await admin.from("projects").select("required_volunteers").eq("id", pcEvent).single()).data.required_volunteers, 4);
+  });
+
+  await check("they cannot create, publish, complete, cancel or delete a project, write the chat link, upload a cover or assign anyone", async () => {
+    const base = { coordinator_id: pc.id, organization_id: activeOrg, title: `Access forbidden pc ${suffix}`, description: "Temporary project for the project coordinator checks.", category: "Другое", city: "Алматы", address: "x", start_date: new Date().toISOString(), end_date: new Date(Date.now() + 3_600_000).toISOString(), required_volunteers: 1, volunteer_hours: 0, benefits: ["meals"], status: "draft" };
+    expectError(await pc.client.from("projects").insert(base), null, "create");
+    expectError(await pc.client.from("projects").update({ status: "published" }).eq("id", pcDraft).select("id"), "field_not_allowed", "publish");
+    expectError(await pc.client.from("projects").update({ status: "completed" }).eq("id", pcEvent).select("id"), "field_not_allowed", "complete");
+    expectError(await pc.client.from("projects").update({ status: "cancelled" }).eq("id", pcEvent).select("id"), "field_not_allowed", "cancel");
+    // pcDraft has no applications: an organization coordinator could delete it.
+    assert.equal((await pc.client.from("projects").delete().eq("id", pcDraft).select("id")).data.length, 0, "delete");
+    assert.deepEqual((await admin.from("projects").select("status").in("id", [pcDraft, pcEvent]).order("status")).data.map((row) => row.status), ["draft", "published"]);
+
+    const link = { whatsapp_group_url: "https://chat.whatsapp.com/AccessProjectCoordinator" };
+    assert.equal((await pc.client.from("project_whatsapp_groups").update(link).eq("project_id", pcEvent).select("project_id")).data.length, 0, "update the chat link");
+    assert.equal((await pc.client.from("project_whatsapp_groups").delete().eq("project_id", pcEvent).select("project_id")).data.length, 0, "delete the chat link");
+    assert.ifError((await admin.from("project_whatsapp_groups").delete().eq("project_id", pcDraft)).error);
+    expectError(await pc.client.from("project_whatsapp_groups").insert({ project_id: pcDraft, ...link }), null, "insert the chat link");
+    assert.ifError((await colleague.client.from("project_whatsapp_groups").insert({ project_id: pcDraft, ...link })).error);
+
+    const png = new Blob([Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])], { type: "image/png" });
+    const upload = await pc.client.storage.from("project-covers").upload(`${pc.id}/cover-${suffix}.png`, png, { contentType: "image/png" });
+    assert(upload.error, "a project coordinator must not upload covers");
+    expectError(await assign(pc.client, pcDraft, bystander.id), "not_allowed", "assign");
+  });
+
+  await check("they cannot correct hours; an organization coordinator can, and whoever manages the project reads the correction", async () => {
+    expectError(await pc.client.rpc("correct_hours", { application_id: pcApps[1], new_hours: 1, reason: "Ошибка в табеле" }), "not_head", "project coordinator");
+    expectError(await pc2.client.rpc("correct_hours", { application_id: pcApps[1], new_hours: 1, reason: "Ошибка в табеле" }), "application_not_found", "coordinator of another project");
+    assert.equal(Number((await admin.from("volunteer_hours").select("hours").eq("project_id", pcEvent).eq("volunteer_id", crew[1].id).single()).data.hours), 2);
+    assert.ifError((await colleague.client.rpc("correct_hours", { application_id: pcApps[1], new_hours: 1, reason: "Ушёл раньше на час" })).error);
+    assert.equal((await pc.client.from("hours_corrections").select("id").eq("project_id", pcEvent)).data.length, 1, "the project coordinator reads it");
+    assert.equal((await crew[1].client.from("hours_corrections").select("id").eq("project_id", pcEvent)).data.length, 1, "the volunteer concerned reads it");
+    assert.equal((await pc2.client.from("hours_corrections").select("id").eq("project_id", pcEvent)).data.length, 0, "a coordinator of another project does not");
+    assert.equal((await bystander.client.from("hours_corrections").select("id").eq("project_id", pcEvent)).data.length, 0, "another volunteer does not");
+  });
+
+  let pcOwnApplication;
+  await check("a project coordinator with an application of their own cannot decide it; another coordinator of the project can", async () => {
+    // Still an ordinary volunteer: applies, gets a code, earns hours.
+    pcOwnApplication = await applyAs(pc, pcEvent);
+    expectError(await setStatus(pc.client, [pcOwnApplication], "approved"), "own_application", "approve own");
+    expectError(await setStatus(pc.client, [pcOwnApplication], "rejected"), "own_application", "reject own");
+    expectError(await setStatus(pc.client, [pcOwnApplication, pcApps[4]], "rejected"), "own_application", "own inside a batch");
+    assert.equal((await statusOf(pcApps[4])).status, "pending");
+    assert.ifError((await assign(coordinator, pcEvent, pc2.id)).error);
+    assert.ifError((await setStatus(pc2.client, [pcOwnApplication], "approved")).error);
+    const code = (await pc.client.from("project_applications").select("checkin_code").eq("id", pcOwnApplication).single()).data.checkin_code;
+    assert(code, "the volunteer side still shows their own code");
+    expectError(await pc.client.rpc("check_in", { code }), "own_application", "check in own");
+    expectError(await setStatus(pc.client, [pcOwnApplication], "attended"), "own_application", "mark own");
+    const checked = await pc2.client.rpc("check_in", { code });
+    assert.ifError(checked.error);
+    assert.equal(checked.data.outcome, "checked_in");
+    expectError(await pc.client.rpc("set_hours", { application_ids: [pcOwnApplication], decision: "confirm" }), "own_application", "confirm own hours");
+    expectError(await pc.client.rpc("set_hours", { application_ids: [pcOwnApplication], decision: "reject" }), "own_application", "reject own hours");
+    assert.ifError((await pc2.client.rpc("set_hours", { application_ids: [pcOwnApplication], decision: "confirm" })).error);
+    assert.equal((await statusOf(pcOwnApplication)).status, "completed");
+    const { data: hours } = await pc.client.from("volunteer_hours").select("status, confirmed_by").eq("project_id", pcEvent).eq("volunteer_id", pc.id).single();
+    assert.deepEqual(hours, { status: "confirmed", confirmed_by: pc2.id });
+  });
+
+  let farProject;
+  await check("a person assigned in two organizations works in both, and stays an ordinary volunteer elsewhere", async () => {
+    assert.ifError((await pc.client.rpc("join_organization", { target: otherOrg })).error);
+    farProject = await staffProject(foreign.client, foreign.id, "pc-far", { org: otherOrg });
+    // An organization coordinator assigns in their own organization only.
+    expectError(await assign(coordinator, farProject, pc.id), "not_allowed", "assigning in another organization");
+    assert.ifError((await assign(foreign.client, farProject, pc.id)).error);
+    const farApplication = await applyAs(crew[4], farProject);
+    assert.ifError((await setStatus(pc.client, [farApplication], "approved")).error);
+    assert.equal((await statusOf(farApplication)).checked_in_by, null);
+    const { data: stats } = await pc.client.rpc("managed_project_stats");
+    assert.deepEqual(stats.map((row) => row.project_id).sort(), [pcDraft, pcEvent, farProject].sort());
+    assert(stats.every((row) => row.access === "project"));
+    expectError(await setStatus(coordinator, [farApplication], "rejected"), "application_not_found", "the other organization's coordinator");
+    // In a project they do not coordinate they apply like anyone else.
+    const plain = await pc.client.rpc("apply_to_project", { target: pcOther });
+    assert.ifError(plain.error);
+    assert.equal(plain.data.status, "pending");
+    expectError(await setStatus(pc.client, [plain.data.id], "approved"), "application_not_found", "approving in a project they do not coordinate");
+  });
+
+  await check("unassigning takes the access away at once", async () => {
+    assert.equal(await accessOf(pc2.client, pcEvent), "project");
+    assert.ifError((await unassign(colleague.client, pcEvent, pc2.id)).error);
+    assert.equal(await accessOf(pc2.client, pcEvent), null);
+    expectError(await setStatus(pc2.client, [pcApps[4]], "approved"), "application_not_found", "approve after unassigning");
+    expectError(await pc2.client.rpc("project_people", { target_project: pcEvent }), "not_staff", "names after unassigning");
+    expectError(await pc2.client.rpc("project_phones", { target_project: pcEvent }), "not_staff", "phones after unassigning");
+    assert.equal((await pc2.client.from("project_applications").select("id").eq("project_id", pcEvent)).data.length, 0);
+    assert.equal((await pc2.client.from("projects").update({ address: "After unassigning" }).eq("id", pcEvent).select("id")).data.length, 0);
+    const code = (await statusOf(pcApps[0])).checkin_code;
+    expectError(await pc2.client.rpc("check_in", { code }), "checkin_not_found", "check-in after unassigning");
+    assert.equal(await accessOf(pc2.client, pcOther), "project", "the other assignment stays");
+  });
+
+  await check("leaving the organization removes the assignments there and nowhere else", async () => {
+    assert.ifError((await pc2.client.rpc("leave_organization", { target: activeOrg })).error);
+    assert.deepEqual(await assignmentsOf(pc2.id), []);
+    assert.equal(await accessOf(pc2.client, pcOther), null);
+    expectError(await setStatus(pc2.client, [otherApps[1]], "approved"), "application_not_found", "after leaving");
+    // pc coordinates in two organizations and leaves one of them.
+    assert.ifError((await pc.client.rpc("leave_organization", { target: otherOrg })).error);
+    assert.deepEqual(await assignmentsOf(pc.id), [pcDraft, pcEvent].sort());
+    assert.equal(await accessOf(pc.client, farProject), null);
+    // A membership removed by the platform admin takes the assignments too.
+    const removed = await extraVolunteer("pc-removed");
+    assert.ifError((await removed.client.rpc("join_organization", { target: activeOrg })).error);
+    assert.ifError((await assign(coordinator, pcOther, removed.id)).error);
+    assert.ifError((await platformAdmin.client.from("organization_members").delete().eq("organization_id", activeOrg).eq("user_id", removed.id)).error);
+    assert.deepEqual(await assignmentsOf(removed.id), []);
+  });
+
+  await check("appointing a person organization coordinator removes their assignments", async () => {
+    const promoted = await extraVolunteer("pc-promoted");
+    assert.ifError((await promoted.client.rpc("join_organization", { target: activeOrg })).error);
+    assert.ifError((await assign(coordinator, pcOther, promoted.id)).error);
+    assert.equal(await accessOf(promoted.client, pcOther), "project");
+    assert.ifError((await platformAdmin.client.rpc("set_org_staff", { target_org: activeOrg, user_email: `access-pc-promoted-${suffix}@example.test`, new_role: "head" })).error);
+    assert.deepEqual(await assignmentsOf(promoted.id), []);
+    assert.equal(await accessOf(promoted.client, pcOther), "organization");
+    assert.ifError((await platformAdmin.client.rpc("remove_org_staff", { target_org: activeOrg, target_user: promoted.id })).error);
+    assert.equal(await accessOf(promoted.client, pcOther), null, "back to a volunteer member with no assignment");
+  });
+
+  await check("delete_my_account works for a project coordinator and takes the assignments with it", async () => {
+    const leavingCoordinator = await extraVolunteer("pc-leaving");
+    assert.ifError((await leavingCoordinator.client.rpc("join_organization", { target: activeOrg })).error);
+    assert.ifError((await assign(coordinator, pcOther, leavingCoordinator.id)).error);
+    assert.ifError((await assign(coordinator, pcDraft, leavingCoordinator.id)).error);
+    assert.ifError((await leavingCoordinator.client.rpc("delete_my_account")).error);
+    assert.deepEqual(await assignmentsOf(leavingCoordinator.id), []);
+    assert.equal((await admin.from("profiles").select("id").eq("id", leavingCoordinator.id)).data.length, 0);
+    assert.equal((await admin.from("projects").select("id").in("id", [pcOther, pcDraft])).data.length, 2, "the projects stay");
+  });
+
+  await check("a hidden organization: its project coordinators lose their access, as its organization coordinators do", async () => {
+    const shadowOrg = await createOrg("active", "shadow");
+    const shadowHead = await staffUser("shadow-head", shadowOrg, "head");
+    const shadowCoordinator = await extraVolunteer("shadow-pc");
+    assert.ifError((await shadowCoordinator.client.rpc("join_organization", { target: shadowOrg })).error);
+    const project = await staffProject(shadowHead.client, shadowHead.id, "shadow", { org: shadowOrg });
+    const applicationId = await applyAs(crew[3], project);
+    assert.ifError((await assign(shadowHead.client, project, shadowCoordinator.id)).error);
+    assert.equal(await accessOf(shadowCoordinator.client, project), "project");
+    assert.ifError((await admin.from("organizations").update({ status: "hidden" }).eq("id", shadowOrg)).error);
+    assert.equal(await accessOf(shadowCoordinator.client, project), null);
+    expectError(await setStatus(shadowCoordinator.client, [applicationId], "approved"), "application_not_found", "hidden organization");
+    expectError(await shadowCoordinator.client.rpc("project_people", { target_project: project }), "not_staff", "names in a hidden organization");
+    assert.equal((await shadowCoordinator.client.from("projects").update({ address: "Hidden" }).eq("id", project).select("id")).data.length, 0);
+    assert.deepEqual((await shadowCoordinator.client.rpc("managed_project_stats")).data, []);
+    // Their own assignment row is still theirs to read.
+    assert.equal((await shadowCoordinator.client.from("project_coordinators").select("project_id").eq("project_id", project)).data.length, 1);
   });
 
   for (const name of results) console.log(`  ok  ${name}`);

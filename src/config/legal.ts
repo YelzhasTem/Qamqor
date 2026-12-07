@@ -7,8 +7,14 @@
  * the owner has not given yet; the page shows them as they are.
  */
 export const legal = {
-  /** The date of the policy text, YYYY-MM-DD. Stored with each consent. */
-  policyVersion: "2026-12-07",
+  /**
+   * The version people agree to, stored with each consent: the date of the
+   * policy text and, when the text changes again on the same day, a revision
+   * after a dot. "2026-12-07.2" is the text for roles by project (Part 4b).
+   */
+  policyVersion: "2026-12-07.2",
+  /** The date of the policy text, YYYY-MM-DD, shown on /privacy. */
+  policyDate: "2026-12-07",
   // Per language until the owner gives the real values (then one string each).
   operatorName: { ru: "[название оператора]", kk: "[оператордың атауы]", en: "[operator name]" },
   operatorContact: { ru: "[e-mail или телефон оператора]", kk: "[оператордың поштасы немесе телефоны]", en: "[operator e-mail or phone]" },

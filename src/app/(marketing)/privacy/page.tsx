@@ -38,7 +38,7 @@ export default async function PrivacyPage() {
         </p>
       )}
       <h1 className="text-[28px] leading-tight font-extrabold tracking-tight sm:text-[36px]">{copy.title}</h1>
-      <p className="mt-2 text-sm text-ink-secondary">{fill(copy.version, { date: formatDate(legal.policyVersion, locale, "full") })}</p>
+      <p className="mt-2 text-sm text-ink-secondary">{fill(copy.version, { date: formatDate(legal.policyDate, locale, "full") })}</p>
       <p className="mt-4 text-[15px] leading-6">{copy.intro}</p>
 
       {section("privacy-operator", copy.operator.title, <p className="mt-3 text-[15px] leading-6 text-ink-secondary">{fill(copy.operator.text, values)}</p>)}
@@ -66,7 +66,8 @@ export default async function PrivacyPage() {
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-[15px] leading-6 text-ink-secondary">{copy.access.photoNote}</p>
+          <p className="mt-3 text-[15px] leading-6 text-ink-secondary">{copy.access.coordinatorNote}</p>
+          <p className="mt-2 text-[15px] leading-6 text-ink-secondary">{copy.access.photoNote}</p>
           <p className="mt-2 text-[15px] leading-6 text-ink-secondary">{copy.access.chatNote}</p>
         </>
       ))}

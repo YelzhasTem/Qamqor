@@ -18,7 +18,7 @@ fails if a key goes missing.
 | 5 | 1 | marketing.howItWorks.steps.2.title | Получите часы и сертификат | Сағат пен сертификат алыңыз | |
 | 6 | 1 | organizations.joined | Вступили | Қосылдыңыз | Button state after joining. |
 | 7 | 1 | organizations.myOrganizationsCount | Вы состоите: {count} | Мүшесісіз: {count} | |
-| 8 | 1 | organizations.staffRole.head, coordinator.organization.roles.head | Руководитель | Басшы | Staff role name; «Жетекші»? |
+| 8 | 1, 4b | organizations.staffRole.head, coordinator.organization.roles.head, admin.roles.head | Координатор организации | Ұйым үйлестірушісі | The role name since Part 4b (it was «Руководитель» / «Басшы»). Is «үйлестіруші» the usual word for a coordinator, or is «координатор» more natural? It is used on every screen, see #47. |
 | 9 | 1 | statuses.hours.pending | Ждут подтверждения | Растауды күтуде | |
 | 10 | 1 | statuses.hours.rejected | Не подтверждены | Расталмады | |
 | 11 | 1 | statuses.application.attended | Участие отмечено | Қатысуы белгіленді | |
@@ -44,11 +44,11 @@ fails if a key goes missing.
 | 31 | 3 | coordinator.shell.more | Ещё | Тағы | Tab bar label, very short space. |
 | 32 | 3 | coordinator.form.validation.endBeforeStart | Окончание должно быть позже начала | Аяқталуы басталуынан кейін болуы керек | |
 | 33 | 3 | ~~coordinator.admin.roleNotice~~ | — | — | Removed in Part 4 together with the role switch on /admin/users. |
-| 34 | 3 | coordinator.project.staffBar | Вы в команде организации этого проекта | Сіз осы жоба ұйымының командасындасыз | |
+| 34 | 3, 4b | coordinator.project.staffBar | Вы координатор организации этого проекта | Сіз осы жоба ұйымының үйлестірушісісіз | Reworded in Part 4b. Is the ending «үйлестірушісісіз» right? |
 | 35 | 4 | privacy.draftBanner | Черновик. Текст ещё не проверен юристом. | Алдын ала нұсқа. Мәтінді заңгер әлі тексерген жоқ. | «Жоба» would read as "project" in this app, so we used «Алдын ала нұсқа». Is there a better word for a draft document? |
 | 36 | 4 | personal.consent.checkboxBefore + checkboxLink | Я согласен(на) на обработку персональных данных и принимаю политику конфиденциальности | Дербес деректерімді өңдеуге келісемін және мына құжатты қабылдаймын: құпиялылық саясаты | The link text is the last words, so the sentence ends with a colon before it. A legal reviewer may want the usual consent wording. |
-| 37 | 4 | privacy.* | the whole /privacy page | the whole /privacy page | Written without a native speaker or a lawyer; please read the page as a whole. |
-| 38 | 4 | personal.phone.profileHint | Телефон видят организации, которые одобрили вашу заявку. | Телефонды өтініміңізді мақұлдаған ұйымдар ғана көреді. | «ғана» (only) is added for clarity; check it does not change the meaning. |
+| 37 | 4, 4b | privacy.* | the whole /privacy page | the whole /privacy page | Written without a native speaker or a lawyer; please read the page as a whole. Part 4b rewrote «Кто что видит» for the three roles. |
+| 38 | 4, 4b | personal.phone.profileHint | Телефон видят координаторы проектов и организаций, которые одобрили вашу заявку. | Телефонды өтініміңізді мақұлдаған жобалар мен ұйымдардың үйлестірушілері ғана көреді. | Reworded in Part 4b. «ғана» (only) is added for clarity; check it does not change the meaning. |
 | 39 | 4 | personal.corrections.corrected | Исправлено {date} | Түзетілді: {date} | Written with a colon so no ending attaches to the date. |
 | 40 | 4 | personal.corrections.byOrganization | Исправлено организацией | Ұйым түзеткен | Short label under an hours entry. |
 | 41 | 4 | personal.corrections.cancelHint | Часы и сертификат будут сняты, отметка о посещении останется. | Сағат пен сертификат алынады, қатысу белгісі қалады. | «алынады» for "removed"; maybe «жойылады» is clearer. |
@@ -57,3 +57,24 @@ fails if a key goes missing.
 | 44 | 4 | admin.visibility.hideText | Её проекты исчезнут из ленты, команда потеряет доступ к кабинету. Данные сохранятся. | Оның жобалары лентадан жоғалады, командасы кабинетке кіре алмайды. Деректер сақталады. | |
 | 45 | 4 | admin.team.removeText | {name} снова станет волонтёром и потеряет доступ к кабинету. | {name} қайтадан ерікті болады және кабинетке кіре алмайды. | The name is the subject, no ending attached. |
 | 46 | 4 | coordinator.organization.contactAdmin | Чтобы изменить данные организации, напишите администратору платформы. | Ұйым деректерін өзгерту үшін платформа әкімшісіне жазыңыз. | New line from the Part 4 brief. |
+| 47 | 4b | admin.roles.projectCoordinator, roles.block.title | Координатор проекта; Координаторы проекта | Жоба үйлестірушісі; Жоба үйлестірушілері | The second role name, see #8. |
+| 48 | 4b | roles.ways.feedLabel, roles.ways.publicNote | Вы координатор проекта; Вы координатор этого проекта | Сіз жоба үйлестірушісісіз; Сіз осы жобаның үйлестірушісісіз | Card on the feed and a line on the project page. Same ending as #34. |
+| 49 | 4b | roles.coordinating.title, roles.ways.profileRow | Координирую | Үйлестіремін | Title of the project coordinator's screen, a first-person verb in Russian. Would a noun («Үйлестіру») read better as a title? |
+| 50 | 4b | roles.block.empty | Координаторов пока нет. Проект ведёте вы. | Әзірге үйлестірушілер жоқ. Жобаны өзіңіз жүргізесіз. | |
+| 51 | 4b | roles.block.assigned, roles.block.removed | Назначен координатор: {name}; Координатор убран: {name} | Үйлестіруші тағайындалды: {name}; Үйлестіруші шығарылды: {name} | Written with a colon so no ending attaches to the name. «шығару» for "remove from the project"? |
+| 52 | 4b | roles.block.removeText | Он сразу потеряет доступ к заявкам и отметке этого проекта. | Ол осы жобаның өтінімдері мен белгілеуіне қолжетімділіктен бірден айырылады. | Long; a simpler way to say "loses access at once"? |
+| 53 | 4b | roles.block.already | Уже координатор | Үйлестіруші болып тұр | Label on a person who is already assigned. |
+| 54 | 4b | roles.block.refine | Показаны первые {count}. Уточните имя. | Алғашқы {count} адам көрсетілді. Атын нақтылаңыз. | A noun follows the number, so no ending attaches to it. |
+| 55 | 4b | roles.list.none | Без координатора | Үйлестірушісіз | Shown in the projects list. |
+| 56 | 4b | roles.pages.ownApplication | Это ваша заявка. Её решает другой координатор. | Бұл сіздің өтініміңіз. Оны басқа үйлестіруші шешеді. | |
+| 57 | 4b | roles.form.limited, roles.form.readOnlyField | Название, категорию, часы, обложку, чат и публикацию меняет координатор организации. | Атауын, санатын, сағатын, мұқабасын, чатын және жариялауды ұйым үйлестірушісі өзгертеді. | |
+| 58 | 4b | roles.form.timeWarning | Одобренные волонтёры не получат уведомление о новом времени. Напишите об этом в чат проекта. | Мақұлданған еріктілерге жаңа уақыт туралы хабарлама келмейді. Бұл туралы жоба чатына жазыңыз. | |
+| 59 | 4b | roles.form.capacityMinimum, coordinator.errors.capacity_below_taken | Уже занято мест: {count}. Меньше поставить нельзя. | Бос емес орындар: {count}. Бұдан аз қоюға болмайды. | «Бос емес орындар» for places taken; the number stands after a colon. |
+| 60 | 4b | roles.team.note | Координаторов организации назначает администратор платформы. Координаторов проектов вы назначаете на странице проекта. | Ұйым үйлестірушілерін платформа әкімшісі тағайындайды. Жоба үйлестірушілерін жоба бетінде өзіңіз тағайындайсыз. | |
+| 61 | 4b | admin.team.emailHint | Почта уже зарегистрированного аккаунта. Координаторов проектов назначает сам координатор организации. | Тіркелген аккаунттың поштасы. Жоба үйлестірушілерін ұйым үйлестірушісі өзі тағайындайды. | |
+| 62 | 4b | admin.users.coordinates | Координатор проекта · проектов: {count} | Жоба үйлестірушісі · жобалар: {count} | The number stands after a colon. |
+| 63 | 4b | coordinator.checkin.notFound | Код не найден или относится к другому проекту | Код табылмады немесе басқа жобаға тиесілі | |
+| 64 | 4b | coordinator.errors.field_not_allowed, not_assigned | Это поле меняет координатор организации.; Этот человек не координатор этого проекта. | Бұл өрісті ұйым үйлестірушісі өзгертеді.; Бұл адам осы жобаның үйлестірушісі емес. | |
+| 65 | 4b | personal.consent.lines.1 | Координаторы организации видят ваше имя и историю в её проектах, координатор проекта — только заявки на свой проект. Телефон они видят только после одобрения вашей заявки. | Ұйым үйлестірушілері оның жобаларындағы атыңыз бен тарихыңызды көреді, жоба үйлестірушісі тек өз жобасына берілген өтінімдерді көреді. Телефоныңызды олар өтініміңіз мақұлданғаннан кейін ғана көреді. | Shown before the consent checkbox. |
+| 66 | 4b | personal.phone.beforeApply | После одобрения координаторы проекта и организации увидят ваш телефон. | Өтінім мақұлданғаннан кейін жоба мен ұйым үйлестірушілері телефоныңызды көреді. | Shown above the «Записаться» button. |
+| 67 | 4b | organizations.staffCannotLeave, volunteer.errors.staff_cannot_leave | Координаторы организации не могут выйти сами. Обратитесь к администратору платформы. | Ұйым үйлестірушілері өздері шыға алмайды. Платформа әкімшісіне жүгініңіз. | |

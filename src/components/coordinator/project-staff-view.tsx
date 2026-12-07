@@ -3,10 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Ban, Phone, CalendarDays, CheckCircle2, ClipboardList, ExternalLink, Laptop, Loader2, MapPin, MoreHorizontal, Pencil, Send, Trash2, UserCheck } from "lucide-react";
+import { ArrowLeft, Ban, Phone, CalendarDays, CheckCircle2, ClipboardList, ExternalLink, Laptop, Loader2, MapPin, MoreHorizontal, Pencil, ScanLine, Send, Trash2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { PersonAvatar, useHoursFormat } from "@/components/coordinator/person";
+import { ProjectCoordinatorsBlock, type ProjectCoordinator } from "@/components/coordinator/project-coordinators-block";
 import { ConfirmSheet } from "@/components/shared/confirm-sheet";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { errorText } from "@/lib/errors";
 import { fill, plural, translateValue } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/types/database";
+import type { ProjectAccess } from "@/types/roles";
 
 type ApplicationStatus = Database["public"]["Enums"]["application_status"];
 type HoursStatus = Database["public"]["Enums"]["hour_status"];
@@ -60,10 +62,26 @@ export type StaffParticipant = {
 type Tab = "participants" | "hours";
 type ProjectAction = "publish" | "complete" | "cancel" | "delete";
 
-export function ProjectStaffView({ project, participants, isHead, initialTab }: { project: StaffProjectView; participants: StaffParticipant[]; isHead: boolean; initialTab: Tab }) {
+export function ProjectStaffView({
+  project,
+  participants,
+  coordinators,
+  access,
+  viewerId,
+  initialTab,
+}: {
+  project: StaffProjectView;
+  participants: StaffParticipant[];
+  coordinators: ProjectCoordinator[];
+  /** An organization coordinator does everything; a project coordinator a part of it. */
+  access: ProjectAccess;
+  viewerId: string;
+  initialTab: Tab;
+}) {
   const { locale, t } = useLanguage();
   const copy = t.coordinator.project;
   const [tab, setTab] = useState<Tab>(initialTab);
+  const byOrganization = access === "organization";
 
   function changeTab(next: string) {
     const value: Tab = next === "hours" ? "hours" : "participants";
@@ -81,8 +99,8 @@ export function ProjectStaffView({ project, participants, isHead, initialTab }: 
 
   return (
     <div>
-      <Link href="/coordinator/projects" className="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-semibold text-ink-secondary hover:text-ink">
-        <ArrowLeft aria-hidden="true" className="size-4" />{copy.back}
+      <Link href={byOrganization ? "/coordinator/projects" : "/coordinating"} className="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-semibold text-ink-secondary hover:text-ink">
+        <ArrowLeft aria-hidden="true" className="size-4" />{byOrganization ? copy.back : t.roles.coordinating.back}
       </Link>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -97,7 +115,9 @@ export function ProjectStaffView({ project, participants, isHead, initialTab }: 
         </li>
       </ul>
 
-      <ProjectActions project={project} />
+      {byOrganization ? <ProjectActions project={project} /> : <CoordinatorActions project={project} />}
+
+      <ProjectCoordinatorsBlock projectId={project.id} coordinators={coordinators} canManage={byOrganization} viewerId={viewerId} />
 
       <Tabs value={tab} onValueChange={changeTab} className="mt-6">
         <TabsList aria-label={copy.tabsLabel} className="grid w-full grid-cols-2 sm:inline-grid sm:w-auto">
@@ -108,9 +128,34 @@ export function ProjectStaffView({ project, participants, isHead, initialTab }: 
           <ParticipantsTab project={project} participants={participants} />
         </TabsContent>
         <TabsContent value="hours">
-          <HoursTab project={project} participants={participants} isHead={isHead} />
+          <HoursTab project={project} participants={participants} access={access} />
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+/** What a project coordinator may do: no publishing, completing, cancelling or deleting. */
+function CoordinatorActions({ project }: { project: StaffProjectView }) {
+  const { t } = useLanguage();
+  const copy = t.coordinator.project;
+  return (
+    <div className="mt-5 flex flex-wrap gap-2">
+      <Button asChild variant={project.pending ? "default" : "secondary"}>
+        <Link href={`/coordinator/applications?project=${project.id}`}>
+          <ClipboardList />
+          {project.pending ? fill(copy.applicationsCount, { count: project.pending }) : copy.applications}
+        </Link>
+      </Button>
+      <Button asChild variant="secondary">
+        <Link href={`/coordinator/projects/${project.id}/edit`}><Pencil />{copy.edit}</Link>
+      </Button>
+      <Button asChild variant="secondary">
+        <Link href="/coordinator/scan"><ScanLine />{t.roles.coordinating.scan}</Link>
+      </Button>
+      <Button asChild variant="secondary">
+        <Link href={`/projects/${project.id}`}><ExternalLink />{copy.publicPage}</Link>
+      </Button>
     </div>
   );
 }
@@ -257,40 +302,53 @@ function ParticipantsTab({ project, participants }: { project: StaffProjectView;
       <ul className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
         {participants.map((row) => {
           const checkedIn = row.status === "attended" || row.status === "completed";
-          return (
-            <li key={row.id} className="min-w-0 flex min-h-16 items-center gap-3 rounded-row border border-hairline bg-surface p-3">
-              <PersonAvatar name={row.name} avatarUrl={row.avatarUrl} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-bold">{row.name}</span>
-                <span className={cn("mt-0.5 flex items-center gap-1 text-sm", checkedIn ? "font-semibold text-positive-foreground" : "text-ink-secondary")}>
-                  {checkedIn ? <UserCheck aria-hidden="true" className="size-4 shrink-0" /> : null}
-                  <span className="truncate">
-                    {checkedIn
-                      ? row.checkedInAt ? fill(t.coordinator.common.checkedInAt, { time: formatTime(row.checkedInAt) }) : t.statuses.application.attended
-                      : t.coordinator.common.waiting}
-                  </span>
-                </span>
+          const state = (
+            <>
+              {checkedIn ? <UserCheck aria-hidden="true" className="size-4 shrink-0" /> : null}
+              <span className="min-w-0">
+                {checkedIn
+                  ? row.checkedInAt ? fill(t.coordinator.common.checkedInAt, { time: formatTime(row.checkedInAt) }) : t.statuses.application.attended
+                  : t.coordinator.common.waiting}
               </span>
-              {row.phone ? (
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className="hidden text-sm font-semibold whitespace-nowrap text-ink-secondary lg:inline">{row.phone}</span>
-                  <Button asChild size="icon" variant="secondary">
-                    <a href={`tel:${row.phone.replace(/[^\d+]/g, "")}`} aria-label={fill(t.personal.phone.call, { name: row.name })}><Phone /></a>
-                  </Button>
+            </>
+          );
+          const stateClass = cn("items-center gap-1 text-sm", checkedIn ? "font-semibold text-positive-foreground" : "text-ink-secondary");
+          return (
+            // Below 640px the name has a line of its own (up to two lines); the
+            // state, the call button and the mark button sit on the line under it.
+            <li key={row.id} className="min-w-0 rounded-row border border-hairline bg-surface p-3 sm:flex sm:min-h-16 sm:items-center sm:gap-3">
+              <div className="flex min-w-0 items-center gap-3 sm:flex-1">
+                <PersonAvatar name={row.name} avatarUrl={row.avatarUrl} />
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 font-bold break-words sm:line-clamp-none sm:block sm:truncate">{row.name}</span>
+                  <span className={cn("mt-0.5 hidden sm:flex", stateClass)}>{state}</span>
                 </span>
-              ) : null}
-              {row.own ? null : row.status === "approved" && project.checkinOpen ? (
-                <Button size="sm" onClick={() => void change(row, "attended")} disabled={busyId !== null} aria-label={fill(copy.markLabel, { name: row.name })}>
-                  {busyId === row.id ? <Loader2 className="animate-spin" /> : null}
-                  {copy.mark}
-                </Button>
-              ) : row.status === "attended" && row.hours?.status !== "confirmed" ? (
-                <Button size="sm" variant="ghost" onClick={() => setUnmarking(row)} disabled={busyId !== null} aria-label={fill(copy.unmarkLabel, { name: row.name })}>
-                  {copy.unmark}
-                </Button>
-              ) : row.status === "completed" ? (
-                <StatusBadge kind="application" status="completed" />
-              ) : null}
+              </div>
+              <div className="mt-2 flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 sm:mt-0 sm:shrink-0 sm:flex-nowrap">
+                <span className={cn("flex min-w-0 flex-1 sm:hidden", stateClass)}>{state}</span>
+                {row.phone && !row.own ? (
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="hidden text-sm font-semibold whitespace-nowrap text-ink-secondary lg:inline">{row.phone}</span>
+                    <Button asChild size="icon" variant="secondary">
+                      <a href={`tel:${row.phone.replace(/[^\d+]/g, "")}`} aria-label={fill(t.personal.phone.call, { name: row.name })}><Phone /></a>
+                    </Button>
+                  </span>
+                ) : null}
+                {row.own ? (
+                  <span className="basis-full text-sm leading-5 text-ink-secondary sm:max-w-56 sm:basis-auto">{t.roles.pages.ownApplication}</span>
+                ) : row.status === "approved" && project.checkinOpen ? (
+                  <Button size="sm" className="shrink-0" onClick={() => void change(row, "attended")} disabled={busyId !== null} aria-label={fill(copy.markLabel, { name: row.name })}>
+                    {busyId === row.id ? <Loader2 className="animate-spin" /> : null}
+                    {copy.mark}
+                  </Button>
+                ) : row.status === "attended" && row.hours?.status !== "confirmed" ? (
+                  <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setUnmarking(row)} disabled={busyId !== null} aria-label={fill(copy.unmarkLabel, { name: row.name })}>
+                    {copy.unmark}
+                  </Button>
+                ) : row.status === "completed" ? (
+                  <StatusBadge kind="application" status="completed" />
+                ) : null}
+              </div>
             </li>
           );
         })}
@@ -310,7 +368,9 @@ function ParticipantsTab({ project, participants }: { project: StaffProjectView;
   );
 }
 
-function HoursTab({ project, participants, isHead }: { project: StaffProjectView; participants: StaffParticipant[]; isHead: boolean }) {
+function HoursTab({ project, participants, access }: { project: StaffProjectView; participants: StaffParticipant[]; access: ProjectAccess }) {
+  // Only an organization coordinator corrects confirmed hours (public.correct_hours).
+  const isHead = access === "organization";
   const router = useRouter();
   const { locale, t } = useLanguage();
   const copy = t.coordinator.project;
@@ -435,7 +495,13 @@ function HoursTab({ project, participants, isHead }: { project: StaffProjectView
       <p className="mt-3 text-[15px] leading-6 text-ink-secondary">{corrections.note}</p>
 
       {toConfirm.length ? (
-        <div className="fixed inset-x-0 bottom-[calc(4.75rem+var(--safe-bottom))] z-30 px-4 lg:static lg:mt-4 lg:px-0">
+        <div
+          className={cn(
+            "fixed inset-x-0 bottom-[calc(4.75rem+var(--safe-bottom))] z-30 px-4 lg:static lg:mt-4 lg:px-0",
+            // The volunteer shell has its rail and no tab bar from 768px.
+            access === "project" && "md:bottom-6 md:left-60 md:px-6 lg:left-auto",
+          )}
+        >
           <div className="mx-auto max-w-[640px] lg:mx-0">
             <Button size="lg" variant="brand" className="w-full shadow-lg lg:w-auto lg:shadow-none" onClick={() => setConfirmOpen(true)} disabled={busy}>
               <CheckCircle2 />{copy.confirmAll} · {toConfirm.length}
@@ -466,7 +532,7 @@ function HoursTab({ project, participants, isHead }: { project: StaffProjectView
   );
 }
 
-/** The head changes or cancels confirmed hours, always with a reason (public.correct_hours). */
+/** An organization coordinator changes or cancels confirmed hours, always with a reason (public.correct_hours). */
 function CorrectHoursSheet({ row, maxHours, onClose, onDone }: { row: StaffParticipant | null; maxHours: number; onClose: () => void; onDone: () => void }) {
   const { t } = useLanguage();
   const copy = t.personal.corrections;

@@ -14,19 +14,34 @@ Every e-mail uses the reserved test domain `demo.qamqor.test`; no message can le
 | --- | --- |
 | `admin@demo.qamqor.test` | Сауле Демо-Администратор |
 
-## Organizations, heads and coordinators
+## Roles
 
-Heads and coordinators have `profiles.role = coordinator` and the matching role (`head` or `coordinator`) in `organization_members`. That membership is what makes someone staff: all staff of an organization manage all of its projects, and a head can do everything a coordinator can. In addition, a head adds and removes coordinators on «Организация» and corrects confirmed hours. Only the platform admin creates organizations and appoints heads.
+There are three roles, and they are decided by the database, not by the account's e-mail.
 
-| Organization | Head | Coordinator |
-| --- | --- | --- |
-| Демо · Помощь людям | `head.help@demo.qamqor.test` (Бауыржан Әлиев) | `coordinator.help@demo.qamqor.test` (Айжан Токтарова) |
-| Демо · Экология | `head.eco@demo.qamqor.test` (Жанна Мусина) | `coordinator.eco@demo.qamqor.test` (Ринат Хамитов) |
-| Демо · Животные | `head.animals@demo.qamqor.test` (Серік Байтұрсынов) | `coordinator.animals@demo.qamqor.test` (Лейла Ахмедова) |
+| Role | In the app | In the database | Who appoints | What they do |
+| --- | --- | --- | --- | --- |
+| Volunteer | «Волонтёр» | `profiles.role = volunteer`, member of organizations with role `volunteer` | signs up | Joins organizations, applies to projects, shows the QR, collects hours. |
+| Project coordinator | «Координатор проекта» | a volunteer with a row in `project_coordinators` for one project | an organization coordinator, by name, from the organization's volunteers | In that project only: applications, check-in, attendance, hours, and six fields of the project (description, requirements, start, end, address, places). Everywhere else an ordinary volunteer. |
+| Organization coordinator | «Координатор организации» | `profiles.role = coordinator` and role `head` in `organization_members` (at most one organization) | the platform admin, by e-mail | Everything in every project of the organization: creates, publishes, completes, cancels and deletes projects, assigns project coordinators, sees the organization's volunteers, corrects confirmed hours. |
+
+The platform admin (`profiles.role = admin`) creates and hides organizations and appoints organization coordinators; the admin does not see applications, attendance or hours.
+
+## Organizations and their coordinators
+
+The three `head.*` accounts are organization coordinators. The three `coordinator.*` accounts kept their e-mails and names from earlier parts; they are now volunteer accounts, members of their organization and project coordinators of the projects named below. `volunteer01` is a second coordinator of today's event and also takes part in it.
+
+| Organization | Organization coordinator | Project coordinator | Coordinates |
+| --- | --- | --- | --- |
+| Демо · Помощь людям | `head.help@demo.qamqor.test` (Бауыржан Әлиев) | `coordinator.help@demo.qamqor.test` (Айжан Токтарова) | «Ярмарка вещей для семей с детьми» (today) and «Сбор продуктовых наборов для пожилых» (past, hours waiting) |
+| Демо · Помощь людям | | `volunteer01@demo.qamqor.test` (Айгерим Сейткали) | «Ярмарка вещей для семей с детьми», where she also has an approved application |
+| Демо · Экология | `head.eco@demo.qamqor.test` (Жанна Мусина) | `coordinator.eco@demo.qamqor.test` (Ринат Хамитов) | «Посадка деревьев в парке Демо» |
+| Демо · Животные | `head.animals@demo.qamqor.test` (Серік Байтұрсынов) | `coordinator.animals@demo.qamqor.test` (Лейла Ахмедова) | «Выгул собак из приюта» |
+
+One upcoming project of each organization has no project coordinator, so its organization coordinators run it: «Чтение книг в доме престарелых», «Пункт раздельного сбора на фестивале» and «День открытых дверей в приюте».
 
 ## Volunteers
 
-Volunteers 01–21 belong to one organization, 22–35 to two or three, and 36–40 to none. Those five have not finished onboarding, so signing in sends them to the organization picker. Volunteers 41–60 belong to «Помощь людям» only, so that organization has 36 volunteers.
+Volunteers 01–21 belong to one organization, 22–35 to two or three, and 36–40 to none. Those five have not finished onboarding, so signing in sends them to the organization picker. Volunteers 41–60 belong to «Помощь людям» only, so that organization has 37 volunteer members: 36 numbered volunteers and `coordinator.help`.
 
 | E-mail | Name | Organizations |
 | --- | --- | --- |
@@ -119,14 +134,14 @@ Good starting points:
 | --- | --- |
 | `volunteer33` | Feed with a "today" next-event card, an approved application and its QR for «Ярмарка вещей». |
 | `volunteer10` | Already checked in today («Вы отмечены»), plus confirmed hours and a certificate from a past project. |
-| `volunteer01` | One organization; apply to «Чтение книг в доме престарелых», then approve it as `coordinator.help` in «Заявки»; the volunteer's `/qr` shows the code. |
+| `volunteer04` | One organization; apply to «Чтение книг в доме престарелых», then approve it as `head.help` in «Заявки»; the volunteer's `/qr` shows the code. |
 | `volunteer23`, `volunteer24` | Pending applications (cancel them from the project page or `/applications`); `volunteer24` belongs to three organizations, so leaving one in `/profile` shows how many applications it will cancel. |
 | `volunteer14` | «Пункт раздельного сбора на фестивале» is full: the bar shows «Мест нет». |
 | `volunteer36`–`volunteer40` | No organizations: the organization picker, then an empty «Мои организации» feed; applying to a project joins its organization. |
 
-## Trying the coordinator app
+## Trying the organization coordinator's cabinet
 
-Sign in as `coordinator.help@demo.qamqor.test` (or `head.help`, who sees the same). On a phone-sized window you get the staff tab bar; from 1024px wide, the web cabinet with a sidebar.
+Sign in as `head.help@demo.qamqor.test`. On a phone-sized window you get the staff tab bar; from 1024px wide, the web cabinet with a sidebar.
 
 | Where | What to try |
 | --- | --- |
@@ -134,11 +149,32 @@ Sign in as `coordinator.help@demo.qamqor.test` (or `head.help`, who sees the sam
 | «Заявки» | Nine new applications to «Ярмарка вещей». Select several and approve them at once; the bar warns when you select more people than there are free places. |
 | Scanner (`/coordinator/scan`) | Needs a camera and https on a real phone (see docs/LOCAL.md). On a laptop, open the QR of `volunteer33` on `/qr` on a second device, or copy its link and open `/checkin/<code>` as staff. |
 | Project page → «Участники» | Mark people by hand, undo a mark. |
-| «Сбор продуктовых наборов» → «Часы» | Three participants wait for hours; change one value and «Подтвердить всем», or «Не подтверждать». Coordinators cannot change confirmed hours; as `head.help`, «Исправить» on a confirmed row changes or cancels them with a reason. |
+| «Сбор продуктовых наборов» → «Часы» | Three participants wait for hours; change one value and «Подтвердить всем», or «Не подтверждать». «Исправить» on a confirmed row changes or cancels the hours with a reason; only an organization coordinator has this button. |
+| A project page → «Координаторы проекта» | «Назначить координатора» opens a search by name over the organization's volunteers; a tap assigns. «Убрать» asks first and takes the access away at once. With nobody assigned the block says «Координаторов пока нет. Проект ведёте вы.» |
+| «Проекты» | Every project shows «Координаторы: …» or «Без координатора». |
+| A project → «Редактировать» | The places field says «Уже занято мест: N. Меньше поставить нельзя.»; changing the time of a published project with approved people shows a warning above «Сохранить». |
+| «Организация» | The team lists the organization coordinators, read-only: the platform admin appoints them. |
 | «Проекты» → «Создать проект» | The form shows «Организация: Демо · Помощь людям»; publish it and sign in as `volunteer01` to see it in «Мои организации». |
 | «Волонтёры» | Search by name, open a volunteer to see their history with the organization. The phone shows only while the volunteer has an approved, attended or completed application here; e-mails are never shown. |
 
-`coordinator.eco` and `coordinator.animals` see only their own organizations; a code from another organization shows «Код не найден или относится к другой организации».
+`head.eco` and `head.animals` see only their own organizations; a code from another organization shows «Код не найден или относится к другому проекту».
+
+## Trying the project coordinator
+
+Sign in as `coordinator.help@demo.qamqor.test`. It is a volunteer account: the five volunteer tabs stay, and the staff pages of the assigned projects open inside the same shell with a link back to «Координирую».
+
+| Where | What to try |
+| --- | --- |
+| «Лента» (`/dashboard`) | Above the feed, a white card «Вы координатор проекта» with the nearest project, «Новых заявок: 9» and «Открыть». |
+| «Координирую» (`/coordinating`) | Today's event with «Сканировать QR» and «Список участников»; «Мои проекты»; «Подтвердите часы» for the past project; «Прошедшие». Also reachable from the row «Координирую» in «Профиль». |
+| «Ярмарка вещей» → «Заявки» | Approve several of the nine new applications at once, as an organization coordinator would. |
+| «Ярмарка вещей» → «Участники» | Mark and unmark by hand; a call button only for approved and checked-in people. The scanner and `/checkin/<code>` work for codes of this project; a code of any other project says «Код не найден или относится к другому проекту». |
+| «Сбор продуктовых наборов» → «Часы» | Confirm the three waiting hours. There is no «Исправить» on confirmed rows. |
+| «Ярмарка вещей» → «Редактировать» | Description, requirements, start, end, address and places can be changed; the title, category, hours, cover, chat link and publishing are read-only. |
+| What is closed | `/coordinator/projects`, `/coordinator/volunteers`, `/coordinator/organization`, `/coordinator/more`, `/cabinet` and «Создать проект» lead back to «Координирую»; the staff page of «Чтение книг в доме престарелых» (same organization, not assigned) says «Страница не найдена». |
+| Public page of «Ярмарка вещей» | The usual volunteer bar, and above it «Вы координатор этого проекта» with «Управлять». |
+| As `volunteer01` | A coordinator of «Ярмарка вещей» with her own approved application: in «Заявки» → «Одобрены» and in «Участники» her row has no checkbox and no buttons, with the note «Это ваша заявка. Её решает другой координатор.» Sign in as `coordinator.help` to mark her and confirm her hours. She still applies to projects of other organizations as an ordinary volunteer. |
+| Taking the role away | As `head.help`, «Убрать» in «Координаторы проекта»: at the next page load the card on the feed and `/coordinating` are gone for that person. |
 
 ## Trying personal data
 
@@ -147,7 +183,7 @@ Sign in as `coordinator.help@demo.qamqor.test` (or `head.help`, who sees the sam
 | `volunteer40` | Sign in: `/consent` comes first; «Продолжить» needs the checkbox. |
 | `volunteer02` | `/profile` → «Публичный профиль»: off by default. `/volunteers/<id>` shows the owner «Профиль скрыт…»; turn it on and open the link in a private window. |
 | any volunteer | «Удалить аккаунт» at the bottom of `/profile` deletes it for good (run `npm run demo:reset` to get it back). Staff see a note instead. |
-| `coordinator.help` | «Ярмарка вещей» → «Участники»: a call button per participant, the number as text from 1024px. |
+| `head.help` or `coordinator.help` | «Ярмарка вещей» → «Участники»: a call button per participant, the number as text from 1024px. A project coordinator gets phones for the assigned project only. |
 
 The privacy page is `/privacy` (linked from the footer, sign-up, `/consent` and the profile). It is a draft: the operator name, contact and data location are placeholders in `src/config/legal.ts`. See [DATA.md](DATA.md) for who sees what.
 
@@ -160,7 +196,7 @@ Sign in as `admin@demo.qamqor.test`. The admin has a shell of its own: **Орг�
 | «Организации» (`/admin/organizations`) | A table from 1024px, cards on a phone: status, volunteers, team, projects and confirmed hours. |
 | «Создать организацию» | The address (slug) is proposed from the name, Kazakh and Russian letters transliterated; a taken address says so. |
 | An organization | Edit it; «Видимость» hides it (asks first): its projects leave the feed and its team sees «Кабинет недоступен». Organizations are never deleted. |
-| «Команда» on an organization | Appoint a head or a coordinator by the e-mail of an existing confirmed account (for example `volunteer41@demo.qamqor.test`), remove someone. A person can be staff of one organization only. |
-| «Пользователи» | Search by name or e-mail; staff show their organization and role. The role switch is gone: a person becomes staff only through «Команда». Volunteer accounts can be deleted, staff cannot. |
+| «Команда» on an organization | «Назначить координатора организации» by the e-mail of an existing confirmed account (for example `volunteer41@demo.qamqor.test`), or remove one. There is no role choice: project coordinators are assigned by the organization coordinator on the project page. A person can be organization coordinator of one organization only, and appointing someone removes their project assignments. |
+| «Пользователи» | Search by name or e-mail; organization coordinators show their organization, and a volunteer who coordinates projects shows «Координатор проекта · проектов: N». Volunteer accounts can be deleted, organization coordinators cannot. |
 
-As `head.help`, «Организация» has «Добавить координатора» (by e-mail) and «Убрать» next to each coordinator. The admin does not see applications, attendance or hours of people.
+The admin does not see applications, attendance or hours of people.

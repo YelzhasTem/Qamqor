@@ -1,8 +1,8 @@
 // The one place that turns database and API errors into messages for people.
 // Database functions raise stable codes (see the migrations
-// 20261125090000_application_guards_and_checkin_codes.sql and
-// 20261207091000_application_status_checkin_and_hours.sql); raw error text is
-// never shown to a user.
+// 20261125090000_application_guards_and_checkin_codes.sql,
+// 20261207091000_application_status_checkin_and_hours.sql and
+// 20261207110000_roles_by_project.sql); raw error text is never shown to a user.
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 
 const volunteerCodes = [
@@ -39,6 +39,10 @@ const staffCodes = [
   "project_has_applications",
   "project_not_found",
   "whatsapp_required",
+  // Part 4b: roles by project.
+  "field_not_allowed",
+  "capacity_below_taken",
+  "not_assigned",
 ] as const;
 
 // Part 4: consent, deleting an account, corrected hours.

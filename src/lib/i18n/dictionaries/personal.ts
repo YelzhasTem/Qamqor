@@ -24,7 +24,7 @@ const ru = {
     title: "Согласие на обработку данных",
     lines: [
       "Мы храним ваше имя, телефон, почту, фото, заявки, отметки о посещении и часы.",
-      "Организация видит ваше имя и историю в своих проектах, а телефон — только после того, как одобрит вашу заявку.",
+      "Координаторы организации видят ваше имя и историю в её проектах, координатор проекта — только заявки на свой проект. Телефон они видят только после одобрения вашей заявки.",
       "Другие волонтёры вас не видят, пока вы сами не включите публичный профиль.",
       "Аккаунт можно удалить в профиле в любой момент, вместе со всеми данными.",
     ],
@@ -39,8 +39,8 @@ const ru = {
   },
   privacyLink: "Политика конфиденциальности",
   phone: {
-    beforeApply: "После одобрения организация увидит ваш телефон.",
-    profileHint: "Телефон видят организации, которые одобрили вашу заявку.",
+    beforeApply: "После одобрения координаторы проекта и организации увидят ваш телефон.",
+    profileHint: "Телефон видят координаторы проектов и организаций, которые одобрили вашу заявку.",
     call: "Позвонить: {name}",
     label: "Телефон",
   },
@@ -72,7 +72,7 @@ const ru = {
     reasonValue: "Причина: {reason}",
     showReason: "Показать причину исправления",
     hideReason: "Скрыть причину",
-    note: "После подтверждения волонтёр получает часы и сертификат. Исправить подтверждённые часы может руководитель.",
+    note: "После подтверждения волонтёр получает часы и сертификат. Исправить подтверждённые часы может только координатор организации.",
     byOrganization: "Исправлено организацией",
   },
   hiddenOrganization: {
@@ -90,7 +90,7 @@ const ru = {
   errors: {
     consent_required: "Чтобы продолжить, нужно согласие.",
     staff_cannot_delete_account: "Чтобы удалить аккаунт, попросите сначала убрать вас из команды организации.",
-    not_head: "Это может сделать только руководитель организации.",
+    not_head: "Это может сделать только координатор организации.",
     reason_too_short: "Напишите причину, не короче 5 символов.",
     hours_not_confirmed: "Исправить можно только подтверждённые часы.",
   },
@@ -118,7 +118,7 @@ const kk: Personal = {
     title: "Деректерді өңдеуге келісім",
     lines: [
       "Біз атыңызды, телефоныңызды, поштаңызды, фотоңызды, өтінімдеріңізді, қатысу белгілері мен сағаттарыңызды сақтаймыз.",
-      "Ұйым өз жобаларындағы атыңыз бен тарихыңызды көреді, ал телефоныңызды өтініміңізді мақұлдағаннан кейін ғана көреді.",
+      "Ұйым үйлестірушілері оның жобаларындағы атыңыз бен тарихыңызды көреді, жоба үйлестірушісі тек өз жобасына берілген өтінімдерді көреді. Телефоныңызды олар өтініміңіз мақұлданғаннан кейін ғана көреді.",
       "Жария профильді өзіңіз қоспайынша, басқа еріктілер сізді көрмейді.",
       "Аккаунтты профильде кез келген уақытта барлық деректерімен бірге жоюға болады.",
     ],
@@ -133,8 +133,8 @@ const kk: Personal = {
   },
   privacyLink: "Құпиялылық саясаты",
   phone: {
-    beforeApply: "Өтінім мақұлданғаннан кейін ұйым телефоныңызды көреді.",
-    profileHint: "Телефонды өтініміңізді мақұлдаған ұйымдар ғана көреді.",
+    beforeApply: "Өтінім мақұлданғаннан кейін жоба мен ұйым үйлестірушілері телефоныңызды көреді.",
+    profileHint: "Телефонды өтініміңізді мақұлдаған жобалар мен ұйымдардың үйлестірушілері ғана көреді.",
     call: "Қоңырау шалу: {name}",
     label: "Телефон",
   },
@@ -166,7 +166,7 @@ const kk: Personal = {
     reasonValue: "Себебі: {reason}",
     showReason: "Түзету себебін көрсету",
     hideReason: "Себебін жасыру",
-    note: "Расталғаннан кейін ерікті сағат пен сертификат алады. Расталған сағатты тек жетекші түзете алады.",
+    note: "Расталғаннан кейін ерікті сағат пен сертификат алады. Расталған сағатты тек ұйым үйлестірушісі түзете алады.",
     byOrganization: "Ұйым түзеткен",
   },
   hiddenOrganization: {
@@ -184,7 +184,7 @@ const kk: Personal = {
   errors: {
     consent_required: "Жалғастыру үшін келісім қажет.",
     staff_cannot_delete_account: "Аккаунтты жою үшін алдымен сізді ұйым командасынан шығаруды сұраңыз.",
-    not_head: "Мұны тек ұйым жетекшісі жасай алады.",
+    not_head: "Мұны тек ұйым үйлестірушісі жасай алады.",
     reason_too_short: "Себебін жазыңыз, кемінде 5 таңба.",
     hours_not_confirmed: "Тек расталған сағатты түзетуге болады.",
   },
@@ -210,7 +210,7 @@ const en: Personal = {
     title: "Consent to data processing",
     lines: [
       "We store your name, phone, e-mail, photo, applications, check-ins and hours.",
-      "An organization sees your name and history in its projects, and your phone only after it approves your application.",
+      "Organization coordinators see your name and history in the organization's projects; a project coordinator sees only the applications to their project. They see your phone only after your application is approved.",
       "Other volunteers cannot see you unless you turn on a public profile yourself.",
       "You can delete your account with all its data from your profile at any time.",
     ],
@@ -225,8 +225,8 @@ const en: Personal = {
   },
   privacyLink: "Privacy policy",
   phone: {
-    beforeApply: "Once approved, the organization will see your phone number.",
-    profileHint: "Organizations that approved your application can see your phone.",
+    beforeApply: "Once approved, the coordinators of the project and of the organization will see your phone number.",
+    profileHint: "Coordinators of the projects and organizations that approved your application can see your phone.",
     call: "Call: {name}",
     label: "Phone",
   },
@@ -258,7 +258,7 @@ const en: Personal = {
     reasonValue: "Reason: {reason}",
     showReason: "Show the reason for the correction",
     hideReason: "Hide the reason",
-    note: "Once confirmed, the volunteer gets the hours and a certificate. Only the head can correct confirmed hours.",
+    note: "Once confirmed, the volunteer gets the hours and a certificate. Only an organization coordinator can correct confirmed hours.",
     byOrganization: "Corrected by the organization",
   },
   hiddenOrganization: {
@@ -276,7 +276,7 @@ const en: Personal = {
   errors: {
     consent_required: "You need to agree to continue.",
     staff_cannot_delete_account: "To delete your account, first ask to be removed from your organization's team.",
-    not_head: "Only the head of the organization can do this.",
+    not_head: "Only an organization coordinator can do this.",
     reason_too_short: "Write a reason of at least 5 characters.",
     hours_not_confirmed: "Only confirmed hours can be corrected.",
   },

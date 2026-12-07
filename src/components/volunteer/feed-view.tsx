@@ -11,6 +11,7 @@ import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { FeedCardSkeleton, FeedProjectCard } from "@/components/volunteer/feed-project-card";
+import { CoordinatorCard, type CoordinatorCardData } from "@/components/volunteer/coordinator-card";
 import { NextEventCard } from "@/components/volunteer/next-event-card";
 import { createClient } from "@/lib/supabase/client";
 import { initials } from "@/lib/utils";
@@ -23,6 +24,7 @@ export function FeedView({
   initialHasMore,
   membershipCount,
   nextEvent,
+  coordinating,
   profile,
 }: {
   scope: FeedScope;
@@ -30,6 +32,8 @@ export function FeedView({
   initialHasMore: boolean;
   membershipCount: number;
   nextEvent: { applicationId: string; title: string; startDate: string } | null;
+  /** The nearest project this volunteer coordinates, when there is one. */
+  coordinating: CoordinatorCardData | null;
   profile: { fullName: string; avatarUrl: string | null };
 }) {
   const router = useRouter();
@@ -84,7 +88,8 @@ export function FeedView({
         className="mt-5 flex w-full"
       />
 
-      {nextEvent ? <div className="mt-5"><NextEventCard {...nextEvent} /></div> : null}
+      {coordinating ? <div className="mt-5"><CoordinatorCard {...coordinating} /></div> : null}
+      {nextEvent ? <div className={coordinating ? "mt-3" : "mt-5"}><NextEventCard {...nextEvent} /></div> : null}
 
       <div className="mt-5" aria-busy={loading}>
         {loading ? (

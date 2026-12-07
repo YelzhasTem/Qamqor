@@ -66,9 +66,9 @@ assert.equal(time.isoToAlmatyInput("2026-11-29T04:00:00.000Z"), "2026-11-29T09:0
 assert.equal(time.almatyInputToIso("2026-12-31T23:30"), "2026-12-31T18:30:00.000Z");
 assert.equal(time.almatyInputToIso("not a date"), null);
 
-// 3. Saved by the project's coordinator under RLS, read back from the database.
+// 3. Saved by an organization coordinator under RLS, read back from the database.
 const coordinator = createClient(url, anonKey, clientOptions);
-assert.ifError((await coordinator.auth.signInWithPassword({ email: "coordinator.animals@demo.qamqor.test", password: demoPasswordModule.demoPassword() })).error);
+assert.ifError((await coordinator.auth.signInWithPassword({ email: "head.animals@demo.qamqor.test", password: demoPasswordModule.demoPassword() })).error);
 const { data: draft, error: draftError } = await coordinator
   .from("projects")
   .select("id, start_date, end_date")
