@@ -302,40 +302,53 @@ function ParticipantsTab({ project, participants }: { project: StaffProjectView;
       <ul className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
         {participants.map((row) => {
           const checkedIn = row.status === "attended" || row.status === "completed";
-          return (
-            <li key={row.id} className="min-w-0 flex min-h-16 items-center gap-3 rounded-row border border-hairline bg-surface p-3">
-              <PersonAvatar name={row.name} avatarUrl={row.avatarUrl} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-bold">{row.name}</span>
-                <span className={cn("mt-0.5 flex items-center gap-1 text-sm", checkedIn ? "font-semibold text-positive-foreground" : "text-ink-secondary")}>
-                  {checkedIn ? <UserCheck aria-hidden="true" className="size-4 shrink-0" /> : null}
-                  <span className="truncate">
-                    {checkedIn
-                      ? row.checkedInAt ? fill(t.coordinator.common.checkedInAt, { time: formatTime(row.checkedInAt) }) : t.statuses.application.attended
-                      : t.coordinator.common.waiting}
-                  </span>
-                </span>
+          const state = (
+            <>
+              {checkedIn ? <UserCheck aria-hidden="true" className="size-4 shrink-0" /> : null}
+              <span className="min-w-0">
+                {checkedIn
+                  ? row.checkedInAt ? fill(t.coordinator.common.checkedInAt, { time: formatTime(row.checkedInAt) }) : t.statuses.application.attended
+                  : t.coordinator.common.waiting}
               </span>
-              {row.phone ? (
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className="hidden text-sm font-semibold whitespace-nowrap text-ink-secondary lg:inline">{row.phone}</span>
-                  <Button asChild size="icon" variant="secondary">
-                    <a href={`tel:${row.phone.replace(/[^\d+]/g, "")}`} aria-label={fill(t.personal.phone.call, { name: row.name })}><Phone /></a>
-                  </Button>
+            </>
+          );
+          const stateClass = cn("items-center gap-1 text-sm", checkedIn ? "font-semibold text-positive-foreground" : "text-ink-secondary");
+          return (
+            // Below 640px the name has a line of its own (up to two lines); the
+            // state, the call button and the mark button sit on the line under it.
+            <li key={row.id} className="min-w-0 rounded-row border border-hairline bg-surface p-3 sm:flex sm:min-h-16 sm:items-center sm:gap-3">
+              <div className="flex min-w-0 items-center gap-3 sm:flex-1">
+                <PersonAvatar name={row.name} avatarUrl={row.avatarUrl} />
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 font-bold break-words sm:line-clamp-none sm:block sm:truncate">{row.name}</span>
+                  <span className={cn("mt-0.5 hidden sm:flex", stateClass)}>{state}</span>
                 </span>
-              ) : null}
-              {row.own ? null : row.status === "approved" && project.checkinOpen ? (
-                <Button size="sm" onClick={() => void change(row, "attended")} disabled={busyId !== null} aria-label={fill(copy.markLabel, { name: row.name })}>
-                  {busyId === row.id ? <Loader2 className="animate-spin" /> : null}
-                  {copy.mark}
-                </Button>
-              ) : row.status === "attended" && row.hours?.status !== "confirmed" ? (
-                <Button size="sm" variant="ghost" onClick={() => setUnmarking(row)} disabled={busyId !== null} aria-label={fill(copy.unmarkLabel, { name: row.name })}>
-                  {copy.unmark}
-                </Button>
-              ) : row.status === "completed" ? (
-                <StatusBadge kind="application" status="completed" />
-              ) : null}
+              </div>
+              <div className="mt-2 flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 sm:mt-0 sm:shrink-0 sm:flex-nowrap">
+                <span className={cn("flex min-w-0 flex-1 sm:hidden", stateClass)}>{state}</span>
+                {row.phone && !row.own ? (
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="hidden text-sm font-semibold whitespace-nowrap text-ink-secondary lg:inline">{row.phone}</span>
+                    <Button asChild size="icon" variant="secondary">
+                      <a href={`tel:${row.phone.replace(/[^\d+]/g, "")}`} aria-label={fill(t.personal.phone.call, { name: row.name })}><Phone /></a>
+                    </Button>
+                  </span>
+                ) : null}
+                {row.own ? (
+                  <span className="basis-full text-sm leading-5 text-ink-secondary sm:max-w-56 sm:basis-auto">{t.roles.pages.ownApplication}</span>
+                ) : row.status === "approved" && project.checkinOpen ? (
+                  <Button size="sm" className="shrink-0" onClick={() => void change(row, "attended")} disabled={busyId !== null} aria-label={fill(copy.markLabel, { name: row.name })}>
+                    {busyId === row.id ? <Loader2 className="animate-spin" /> : null}
+                    {copy.mark}
+                  </Button>
+                ) : row.status === "attended" && row.hours?.status !== "confirmed" ? (
+                  <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setUnmarking(row)} disabled={busyId !== null} aria-label={fill(copy.unmarkLabel, { name: row.name })}>
+                    {copy.unmark}
+                  </Button>
+                ) : row.status === "completed" ? (
+                  <StatusBadge kind="application" status="completed" />
+                ) : null}
+              </div>
             </li>
           );
         })}

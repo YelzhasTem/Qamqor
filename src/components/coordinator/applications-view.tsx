@@ -205,11 +205,12 @@ export function ApplicationsView({
                   <>
                     <PersonAvatar name={row.name} avatarUrl={row.avatarUrl} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold">{row.name}</span>
+                      <span className="line-clamp-2 font-bold break-words">{row.name}</span>
                       <span className="block truncate text-sm text-ink-secondary">{experience(row.experienceHours)}</span>
+                      {/* Under the name, so the badge never squeezes it. */}
+                      {filter === "approved" && row.status !== "approved" ? <span className="mt-1.5 block"><StatusBadge status={row.status} kind="application" /></span> : null}
                       {row.own ? <span className="mt-1 block text-sm leading-5 text-ink-secondary">{t.roles.pages.ownApplication}</span> : null}
                     </span>
-                    {filter === "approved" && row.status !== "approved" ? <StatusBadge status={row.status} kind="application" /> : null}
                   </>
                 );
                 return (

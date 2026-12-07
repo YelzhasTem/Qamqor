@@ -81,7 +81,7 @@ export function OrganizationsList({ organizations }: { organizations: AdminOrgan
                     </span>
                     <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-muted" />
                   </span>
-                  <span className="mt-3 grid grid-cols-4 gap-2 text-center">
+                  <span className="mt-3 grid grid-cols-2 gap-2 text-center min-[420px]:grid-cols-4">
                     {[
                       { label: copy.columns.volunteers, value: String(organization.volunteers) },
                       { label: copy.columns.team, value: String(organization.team) },
