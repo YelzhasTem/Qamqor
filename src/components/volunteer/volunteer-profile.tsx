@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ExternalLink, LogOut } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
 import { AvatarUpload } from "@/components/forms/avatar-upload";
 import { ProfileForm } from "@/components/forms/profile-form";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
@@ -10,6 +10,8 @@ import { getServerDictionary } from "@/lib/i18n/server";
 import { getMyApplications, isUpcoming } from "@/lib/queries/volunteer";
 import { createClient } from "@/lib/supabase/server";
 import { OrganizationAvatar } from "@/components/organizations/organization-avatar";
+import { DeleteAccount } from "@/components/personal/delete-account";
+import { PublicProfileToggle } from "@/components/personal/public-profile-toggle";
 import type { StaffMembership } from "@/lib/auth";
 import type { Profile } from "@/types/app";
 
@@ -69,20 +71,31 @@ export async function VolunteerProfile({ profile, staff = null }: { profile: Pro
         </section>
       )}
 
+      {staff ? null : (
+        <section className="mt-7">
+          <h2 className="sr-only">{t.personal.publicProfile.label}</h2>
+          <PublicProfileToggle userId={profile.id} initial={profile.public_profile} />
+        </section>
+      )}
+
       <section className="mt-7">
         <h2 className="mb-3 text-lg font-extrabold">{copy.language}</h2>
         <LanguageSwitcher />
       </section>
 
       <div className="mt-8 grid gap-3">
-        {staff ? null : (
-          <Button asChild variant="secondary" size="lg">
-            <Link href={`/volunteers/${profile.id}`}>{copy.publicProfile}<ExternalLink /></Link>
-          </Button>
-        )}
+        <Button asChild variant="secondary" size="lg">
+          <Link href="/privacy"><ShieldCheck />{t.personal.privacyLink}</Link>
+        </Button>
         <form action={signOutAction}>
           <Button type="submit" variant="secondary" size="lg" className="w-full"><LogOut />{copy.signOut}</Button>
         </form>
+      </div>
+
+      <div className="mt-10 border-t border-hairline pt-6">
+        {staff || profile.role !== "volunteer"
+          ? <p className="text-sm leading-5 text-ink-secondary">{t.personal.deleteAccount.staffNote}</p>
+          : <DeleteAccount />}
       </div>
     </div>
   );

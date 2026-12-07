@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import type { Project, ProjectWithMeta, PublicProfile } from "@/types/app";
+import type { Project, ProjectWithMeta } from "@/types/app";
 
 export async function getPlatformStats() {
   const supabase = await createClient();
@@ -12,17 +12,12 @@ export async function getPlatformStats() {
 async function enrichProjects(projects: Project[]): Promise<ProjectWithMeta[]> {
   if (!projects.length) return [];
   const supabase = await createClient();
-  const coordinatorIds = [...new Set(projects.map((project) => project.coordinator_id))];
   const projectIds = projects.map((project) => project.id);
-  const [{ data: coordinators }, { data: stats }] = await Promise.all([
-    supabase.from("public_profiles").select("*").in("id", coordinatorIds),
-    supabase.from("project_public_stats").select("*").in("project_id", projectIds),
-  ]);
-  const coordinatorMap = new Map((coordinators ?? []).map((item) => [item.id, item as PublicProfile]));
+  // No names here: a staff member's name is not public (see docs/DATA.md).
+  const { data: stats } = await supabase.from("project_public_stats").select("*").in("project_id", projectIds);
   const statsMap = new Map((stats ?? []).map((item) => [item.project_id, item]));
   return projects.map((project) => ({
     ...project,
-    coordinator: coordinatorMap.get(project.coordinator_id) ?? null,
     participantCount: Number(statsMap.get(project.id)?.participant_count ?? 0),
     availablePlaces: Number(statsMap.get(project.id)?.available_places ?? project.required_volunteers),
   }));

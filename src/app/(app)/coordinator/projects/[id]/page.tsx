@@ -19,7 +19,7 @@ export default async function StaffProjectPage({ params, searchParams }: { param
   const project = await getStaffProject(id, membership.organization.id);
   if (!project) notFound();
 
-  const applications = await getProjectApplications(project.id);
+  const applications = await getProjectApplications(project.id, membership.organization.id);
   const participants = applications
     .filter((row) => row.status === "approved" || row.status === "attended" || row.status === "completed")
     .sort((a, b) => a.volunteer.name.localeCompare(b.volunteer.name))

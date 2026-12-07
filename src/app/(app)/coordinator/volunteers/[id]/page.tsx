@@ -33,7 +33,7 @@ export default async function StaffVolunteerPage({ params }: { params: Promise<{
   if (!member) notFound();
 
   const [people, { data: applications }, { data: hours }] = await Promise.all([
-    getPeople([id]),
+    getPeople(organizationId, [id]),
     supabase
       .from("project_applications")
       .select("id, status, applied_at, project_id, projects!inner(title, start_date, end_date, organization_id)")

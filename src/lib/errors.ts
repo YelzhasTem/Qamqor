@@ -41,7 +41,16 @@ const staffCodes = [
   "whatsapp_required",
 ] as const;
 
-export const appErrorCodes = [...volunteerCodes, ...staffCodes] as const;
+// Part 4: consent, deleting an account, corrected hours.
+const personalCodes = [
+  "consent_required",
+  "staff_cannot_delete_account",
+  "not_head",
+  "reason_too_short",
+  "hours_not_confirmed",
+] as const;
+
+export const appErrorCodes = [...volunteerCodes, ...staffCodes, ...personalCodes] as const;
 
 export type AppErrorCode = (typeof appErrorCodes)[number];
 
@@ -70,6 +79,7 @@ export function toErrorCode(error: ErrorLike | unknown): AppErrorCode {
 /** Translated message for an error code, for toasts and form messages. */
 export function errorText(code: string | null | undefined, t: Dictionary) {
   if (!isAppErrorCode(code)) return t.volunteer.errors.unknown;
+  if (code in t.personal.errors) return t.personal.errors[code as keyof Dictionary["personal"]["errors"]];
   if (code in t.coordinator.errors) return t.coordinator.errors[code as keyof Dictionary["coordinator"]["errors"]];
   return t.volunteer.errors[code as keyof Dictionary["volunteer"]["errors"]];
 }

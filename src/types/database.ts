@@ -77,12 +77,6 @@ isOneToOne: false
       foreignKeyName: "certificates_volunteer_id_fkey"
       columns: ["volunteer_id"]
 isOneToOne: false
-      referencedRelation: "public_profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "certificates_volunteer_id_fkey"
-      columns: ["volunteer_id"]
-isOneToOne: false
       referencedRelation: "public_volunteer_profiles"
       referencedColumns: ["id"]
     }
@@ -115,12 +109,6 @@ isOneToOne: false
       foreignKeyName: "organization_members_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
-      referencedRelation: "public_profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "organization_members_user_id_fkey"
-      columns: ["user_id"]
-isOneToOne: false
       referencedRelation: "public_volunteer_profiles"
       referencedColumns: ["id"]
     }
@@ -141,14 +129,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_url": string | null,"bio": string | null,"created_at": string,"full_name": string,"id": string,"onboarded_at": string | null,"phone": string | null,"role": Database["public"]['Enums']["user_role"],"updated_at": string
+                    "avatar_url": string | null,"bio": string | null,"created_at": string,"full_name": string,"id": string,"onboarded_at": string | null,"phone": string | null,"public_profile": boolean,"role": Database["public"]['Enums']["user_role"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"full_name"?: string,"id": string,"onboarded_at"?: string | null,"phone"?: string | null,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
+                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"full_name"?: string,"id": string,"onboarded_at"?: string | null,"phone"?: string | null,"public_profile"?: boolean,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
                   }
                   Update: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"full_name"?: string,"id"?: string,"onboarded_at"?: string | null,"phone"?: string | null,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
+                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"full_name"?: string,"id"?: string,"onboarded_at"?: string | null,"phone"?: string | null,"public_profile"?: boolean,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -170,12 +158,6 @@ isOneToOne: false
       columns: ["checked_in_by"]
 isOneToOne: false
       referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "project_applications_checked_in_by_fkey"
-      columns: ["checked_in_by"]
-isOneToOne: false
-      referencedRelation: "public_profiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "project_applications_checked_in_by_fkey"
@@ -206,12 +188,6 @@ isOneToOne: false
       columns: ["volunteer_id"]
 isOneToOne: false
       referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "project_applications_volunteer_id_fkey"
-      columns: ["volunteer_id"]
-isOneToOne: false
-      referencedRelation: "public_profiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "project_applications_volunteer_id_fkey"
@@ -255,14 +231,14 @@ isOneToOne: true
                   ]
                 },"projects": {
                   Row: {
-                    "address": string | null,"benefits": (string)[],"category": string,"city": string,"coordinator_id": string,"cover_url": string | null,"created_at": string,"description": string,"end_date": string,"format": Database["public"]['Enums']["project_format"],"id": string,"organization_id": string | null,"required_volunteers": number,"requirements": string | null,"start_date": string,"status": Database["public"]['Enums']["project_status"],"title": string,"updated_at": string,"volunteer_hours": number,"assert_checkin_open": undefined | null,"assert_mark_open": undefined | null
+                    "address": string | null,"benefits": (string)[],"category": string,"city": string,"coordinator_id": string | null,"cover_url": string | null,"created_at": string,"description": string,"end_date": string,"format": Database["public"]['Enums']["project_format"],"id": string,"organization_id": string | null,"required_volunteers": number,"requirements": string | null,"start_date": string,"status": Database["public"]['Enums']["project_status"],"title": string,"updated_at": string,"volunteer_hours": number,"assert_checkin_open": undefined | null,"assert_mark_open": undefined | null
                   }
                   ComputedFields: "assert_checkin_open" | "assert_mark_open"
                   Insert: {
-                    "address"?: string | null,"benefits"?: (string)[],"category": string,"city": string,"coordinator_id": string,"cover_url"?: string | null,"created_at"?: string,"description": string,"end_date": string,"format"?: Database["public"]['Enums']["project_format"],"id"?: string,"organization_id"?: string | null,"required_volunteers"?: number,"requirements"?: string | null,"start_date": string,"status"?: Database["public"]['Enums']["project_status"],"title": string,"updated_at"?: string,"volunteer_hours"?: number
+                    "address"?: string | null,"benefits"?: (string)[],"category": string,"city": string,"coordinator_id"?: string | null,"cover_url"?: string | null,"created_at"?: string,"description": string,"end_date": string,"format"?: Database["public"]['Enums']["project_format"],"id"?: string,"organization_id"?: string | null,"required_volunteers"?: number,"requirements"?: string | null,"start_date": string,"status"?: Database["public"]['Enums']["project_status"],"title": string,"updated_at"?: string,"volunteer_hours"?: number
                   }
                   Update: {
-                    "address"?: string | null,"benefits"?: (string)[],"category"?: string,"city"?: string,"coordinator_id"?: string,"cover_url"?: string | null,"created_at"?: string,"description"?: string,"end_date"?: string,"format"?: Database["public"]['Enums']["project_format"],"id"?: string,"organization_id"?: string | null,"required_volunteers"?: number,"requirements"?: string | null,"start_date"?: string,"status"?: Database["public"]['Enums']["project_status"],"title"?: string,"updated_at"?: string,"volunteer_hours"?: number
+                    "address"?: string | null,"benefits"?: (string)[],"category"?: string,"city"?: string,"coordinator_id"?: string | null,"cover_url"?: string | null,"created_at"?: string,"description"?: string,"end_date"?: string,"format"?: Database["public"]['Enums']["project_format"],"id"?: string,"organization_id"?: string | null,"required_volunteers"?: number,"requirements"?: string | null,"start_date"?: string,"status"?: Database["public"]['Enums']["project_status"],"title"?: string,"updated_at"?: string,"volunteer_hours"?: number
                   }
                   Relationships: [
                     {
@@ -270,12 +246,6 @@ isOneToOne: true
       columns: ["coordinator_id"]
 isOneToOne: false
       referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "projects_coordinator_id_fkey"
-      columns: ["coordinator_id"]
-isOneToOne: false
-      referencedRelation: "public_profiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "projects_coordinator_id_fkey"
@@ -319,12 +289,6 @@ isOneToOne: false
       foreignKeyName: "volunteer_achievements_volunteer_id_fkey"
       columns: ["volunteer_id"]
 isOneToOne: false
-      referencedRelation: "public_profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "volunteer_achievements_volunteer_id_fkey"
-      columns: ["volunteer_id"]
-isOneToOne: false
       referencedRelation: "public_volunteer_profiles"
       referencedColumns: ["id"]
     }
@@ -346,12 +310,6 @@ isOneToOne: false
       columns: ["confirmed_by"]
 isOneToOne: false
       referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "volunteer_hours_confirmed_by_fkey"
-      columns: ["confirmed_by"]
-isOneToOne: false
-      referencedRelation: "public_profiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "volunteer_hours_confirmed_by_fkey"
@@ -387,12 +345,6 @@ isOneToOne: false
       foreignKeyName: "volunteer_hours_volunteer_id_fkey"
       columns: ["volunteer_id"]
 isOneToOne: false
-      referencedRelation: "public_profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "volunteer_hours_volunteer_id_fkey"
-      columns: ["volunteer_id"]
-isOneToOne: false
       referencedRelation: "public_volunteer_profiles"
       referencedColumns: ["id"]
     }
@@ -416,30 +368,16 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"public_profiles": {
-                  Row: {
-                    "avatar_url": string | null,"bio": string | null,"created_at": string,"full_name": string,"id": string,"role": Database["public"]['Enums']["user_role"]
-                  }
-                  ComputedFields: never
-                  Insert: {
-                           "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string | null,"full_name"?: string | null,"id"?: string | null,"role"?: Database["public"]['Enums']["user_role"] | null
-                         }
-                        Update: {
-                           "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string | null,"full_name"?: string | null,"id"?: string | null,"role"?: Database["public"]['Enums']["user_role"] | null
-                         }
-                        Relationships: [
-                    
-                  ]
                 },"public_volunteer_profiles": {
                   Row: {
-                    "avatar_url": string | null,"bio": string | null,"completed_projects": number | null,"confirmed_hours": number | null,"created_at": string,"full_name": string,"id": string
+                    "avatar_url": string | null,"bio": string | null,"completed_projects": number | null,"confirmed_hours": number | null,"created_at": string,"full_name": string,"id": string,"public_profile": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                           "avatar_url"?: string | null,"bio"?: string | null,"completed_projects"?: never,"confirmed_hours"?: never,"created_at"?: string | null,"full_name"?: string | null,"id"?: string | null
+                           "avatar_url"?: string | null,"bio"?: string | null,"completed_projects"?: never,"confirmed_hours"?: never,"created_at"?: string | null,"full_name"?: string | null,"id"?: string | null,"public_profile"?: boolean | null
                          }
                         Update: {
-                           "avatar_url"?: string | null,"bio"?: string | null,"completed_projects"?: never,"confirmed_hours"?: never,"created_at"?: string | null,"full_name"?: string | null,"id"?: string | null
+                           "avatar_url"?: string | null,"bio"?: string | null,"completed_projects"?: never,"confirmed_hours"?: never,"created_at"?: string | null,"full_name"?: string | null,"id"?: string | null,"public_profile"?: boolean | null
                          }
                         Relationships: [
                     
@@ -455,12 +393,6 @@ isOneToOne: false
       columns: ["volunteer_id"]
 isOneToOne: false
       referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "project_applications_volunteer_id_fkey"
-      columns: ["volunteer_id"]
-isOneToOne: false
-      referencedRelation: "public_profiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "project_applications_volunteer_id_fkey"
@@ -535,6 +467,9 @@ isOneToOne: false
 "complete_onboarding":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"delete_my_account":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "find_checkin_application":
 { Args: { "caller": string,"code": string }; Returns: {
               "applied_at": string,
@@ -555,6 +490,9 @@ isOneToOne: false
       } },
 "has_current_project_application":
 { Args: { "target_project_id": string }; Returns: boolean
+                           },
+"has_public_profile":
+{ Args: { "target_user": string }; Returns: boolean
                            },
 "is_admin":
 { Args: { "user_id"?: string }; Returns: boolean
@@ -589,6 +527,11 @@ isOneToOne: false
                            },
 "new_checkin_code":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"organization_people":
+{ Args: { "person_ids": (string)[],"target_org": string }; Returns: {
+              "avatar_url": string,"confirmed_hours": number,"full_name": string,"id": string
+            }[]
                            },
 "organization_project_stats":
 { Args: { "target_org": string }; Returns: {

@@ -125,7 +125,6 @@ const ru = {
     details: "Личные данные",
     fullName: "Имя и фамилия",
     phone: "Телефон",
-    phonePrivacy: "Телефон видите только вы, в публичном профиле его нет.",
     bio: "О себе",
     bioPlaceholder: "Расскажите о своих интересах и опыте волонтёрства",
     save: "Сохранить",
@@ -149,7 +148,6 @@ const ru = {
     left: "Вы вышли из организации",
     leftCancelled: { one: "Вы вышли из организации. Отменена {count} заявка.", few: "Вы вышли из организации. Отменены {count} заявки.", many: "Вы вышли из организации. Отменено {count} заявок.", other: "Вы вышли из организации. Отменено {count} заявки." },
     language: "Язык",
-    publicProfile: "Публичный профиль",
     signOut: "Выйти из аккаунта",
   },
   errors: {
@@ -291,7 +289,6 @@ const kk: Volunteer = {
     details: "Жеке деректер",
     fullName: "Аты-жөні",
     phone: "Телефон",
-    phonePrivacy: "Телефонды тек өзіңіз көресіз, жария профильде ол жоқ.",
     bio: "Өзіңіз туралы",
     bioPlaceholder: "Қызығушылықтарыңыз бен еріктілік тәжірибеңіз туралы жазыңыз",
     save: "Сақтау",
@@ -315,7 +312,6 @@ const kk: Volunteer = {
     left: "Сіз ұйымнан шықтыңыз",
     leftCancelled: { one: "Сіз ұйымнан шықтыңыз. {count} өтінім қайтарылды.", few: "Сіз ұйымнан шықтыңыз. {count} өтінім қайтарылды.", many: "Сіз ұйымнан шықтыңыз. {count} өтінім қайтарылды.", other: "Сіз ұйымнан шықтыңыз. {count} өтінім қайтарылды." },
     language: "Тіл",
-    publicProfile: "Жария профиль",
     signOut: "Аккаунттан шығу",
   },
   errors: {
@@ -455,7 +451,6 @@ const en: Volunteer = {
     details: "Personal details",
     fullName: "Full name",
     phone: "Phone",
-    phonePrivacy: "Only you can see your phone number. It is not on your public profile.",
     bio: "About you",
     bioPlaceholder: "Tell us about your interests and volunteering experience",
     save: "Save",
@@ -479,7 +474,6 @@ const en: Volunteer = {
     left: "You left the organization",
     leftCancelled: { one: "You left the organization. {count} application was cancelled.", few: "You left the organization. {count} applications were cancelled.", many: "You left the organization. {count} applications were cancelled.", other: "You left the organization. {count} applications were cancelled." },
     language: "Language",
-    publicProfile: "Public profile",
     signOut: "Sign out",
   },
   errors: {

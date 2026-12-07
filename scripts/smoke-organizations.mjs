@@ -849,6 +849,122 @@ try {
     assert(error, "is_coordinator must be gone");
   });
 
+  // Part 4: names and the public profile -----------------------------------------
+
+  const stranger = await extraVolunteer("stranger");
+  assert.ifError((await admin.from("profiles").update({ bio: "Stranger bio" }).eq("id", stranger.id)).error);
+
+  await check("a hidden profile: no name, avatar or bio for anon through any table, view or function", async () => {
+    const { data: profiles } = await anon.from("profiles").select("full_name").eq("id", stranger.id);
+    assert.equal(profiles?.length ?? 0, 0);
+    const { data: view } = await anon.from("public_volunteer_profiles").select("full_name, bio").eq("id", stranger.id);
+    assert.equal(view?.length ?? 0, 0);
+    const { data: all } = await anon.from("public_volunteer_profiles").select("id");
+    const { data: publicIds } = await admin.from("profiles").select("id").eq("public_profile", true).eq("role", "volunteer");
+    assert.deepEqual(new Set((all ?? []).map((row) => row.id)), new Set((publicIds ?? []).map((row) => row.id)), "only public profiles are listed");
+    const old = await anon.from("public_profiles").select("full_name").limit(1);
+    assert(old.error, "public_profiles must be gone");
+    const people = await anon.rpc("organization_people", { target_org: activeOrg, person_ids: [stranger.id] });
+    assert(people.error, "anon must not call organization_people");
+    const awards = await anon.from("volunteer_achievements").select("id").eq("volunteer_id", p3[0].id);
+    assert.equal(awards.data?.length ?? 0, 0, "achievements of a hidden profile");
+    const files = await anon.storage.from("avatars").list("", { limit: 100 });
+    assert.equal(files.data?.length ?? 0, 0, "the avatars bucket cannot be listed");
+  });
+
+  await check("a volunteer cannot read another volunteer's name", async () => {
+    const { data } = await member.client.from("profiles").select("full_name").eq("id", stranger.id);
+    assert.equal(data?.length ?? 0, 0);
+    const { data: view } = await member.client.from("public_volunteer_profiles").select("full_name").eq("id", stranger.id);
+    assert.equal(view?.length ?? 0, 0);
+    expectError(await member.client.rpc("organization_people", { target_org: activeOrg, person_ids: [stranger.id] }), "not_staff", "volunteer");
+  });
+
+  await check("staff read names of members and applicants only, never of unrelated people", async () => {
+    const outsiderProject = await staffProject(coordinator, coordinatorId, "names");
+    const outsiderApp = await outsider.client.rpc("apply_to_project", { target: outsiderProject });
+    assert.ifError(outsiderApp.error);
+    const { data, error } = await coordinator.rpc("organization_people", { target_org: activeOrg, person_ids: [member.id, outsider.id, stranger.id, foreign.id] });
+    assert.ifError(error);
+    const ids = data.map((row) => row.id).sort();
+    assert.deepEqual(ids, [member.id, outsider.id].sort());
+    for (const key of ["phone", "email", "bio"]) assert(!(key in data[0]), `${key} must not be returned`);
+    const { data: foreignView } = await foreign.client.rpc("organization_people", { target_org: otherOrg, person_ids: [member.id] });
+    assert.equal(foreignView.length, 0, "staff of another organization");
+    expectError(await foreign.client.rpc("organization_people", { target_org: activeOrg, person_ids: [member.id] }), "not_staff", "foreign staff");
+  });
+
+  await check("public_profile: only the owner turns it on, then everyone reads exactly that profile", async () => {
+    const { data: forged } = await member.client.from("profiles").update({ public_profile: true }).eq("id", stranger.id).select("id");
+    assert.equal(forged?.length ?? 0, 0);
+    assert.ifError((await stranger.client.from("profiles").update({ public_profile: true }).eq("id", stranger.id)).error);
+    const { data } = await anon.from("public_volunteer_profiles").select("id, full_name, bio").eq("id", stranger.id).single();
+    assert.equal(data.full_name, "Access stranger");
+    assert.equal(data.bio, "Stranger bio");
+    const { data: byVolunteer } = await member.client.from("public_volunteer_profiles").select("id").eq("id", stranger.id);
+    assert.equal(byVolunteer.length, 1);
+    assert.ifError((await stranger.client.from("profiles").update({ public_profile: false }).eq("id", stranger.id)).error);
+    const { data: hidden } = await anon.from("public_volunteer_profiles").select("id").eq("id", stranger.id);
+    assert.equal(hidden.length, 0);
+    const { data: own } = await stranger.client.from("public_volunteer_profiles").select("id, public_profile").eq("id", stranger.id).single();
+    assert.equal(own.public_profile, false, "the owner still sees their own hidden page");
+  });
+
+  // Part 4: deleting an account ---------------------------------------------------
+
+  const platformAdmin = await extraVolunteer("platform-admin");
+  assert.ifError((await admin.from("profiles").update({ role: "admin" }).eq("id", platformAdmin.id)).error);
+
+  await check("delete_my_account: staff and admins are refused (staff_cannot_delete_account)", async () => {
+    expectError(await coordinator.rpc("delete_my_account"), "staff_cannot_delete_account", "coordinator");
+    expectError(await colleague.client.rpc("delete_my_account"), "staff_cannot_delete_account", "head");
+    expectError(await platformAdmin.client.rpc("delete_my_account"), "staff_cannot_delete_account", "admin");
+    const { data } = await admin.from("profiles").select("id").in("id", [coordinatorId, colleague.id, platformAdmin.id]);
+    assert.equal(data.length, 3);
+    expectError(await anon.rpc("delete_my_account"), null, "anon");
+  });
+
+  await check("a volunteer deletes their account: no row and no file is left, and their place is free again", async () => {
+    const leaving = await extraVolunteer("delete-me");
+    assert.ifError((await leaving.client.rpc("join_organization", { target: activeOrg })).error);
+    const png = new Blob([Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])], { type: "image/png" });
+    const path = `${leaving.id}/avatar-${suffix}.png`;
+    assert.ifError((await leaving.client.storage.from("avatars").upload(path, png, { contentType: "image/png" })).error);
+    const project = await staffProject(coordinator, coordinatorId, "delete-place", { capacity: 2, startsInHours: -1 });
+    const appId = await applyAs(leaving, project);
+    assert.ifError((await setStatus(coordinator, [appId], "approved")).error);
+    assert.ifError((await setStatus(coordinator, [appId], "attended")).error);
+    assert.ifError((await coordinator.rpc("set_hours", { application_ids: [appId], decision: "confirm" })).error);
+    const before = (await anon.from("project_public_stats").select("available_places").eq("project_id", project).single()).data.available_places;
+
+    // What the web app does: remove the files with the user's own session, then delete.
+    const { data: files } = await leaving.client.storage.from("avatars").list(leaving.id);
+    assert.equal(files.length, 1);
+    assert.ifError((await leaving.client.storage.from("avatars").remove(files.map((file) => `${leaving.id}/${file.name}`))).error);
+    assert.ifError((await leaving.client.rpc("delete_my_account")).error);
+
+    for (const [table, column] of [["profiles", "id"], ["organization_members", "user_id"], ["project_applications", "volunteer_id"], ["volunteer_hours", "volunteer_id"], ["certificates", "volunteer_id"], ["volunteer_achievements", "volunteer_id"]]) {
+      const { data } = await admin.from(table).select(column).eq(column, leaving.id);
+      assert.equal(data.length, 0, `${table} still has rows`);
+    }
+    const { data: user } = await admin.auth.admin.getUserById(leaving.id);
+    assert.equal(user?.user ?? null, null, "the auth user is gone");
+    const { data: left } = await admin.storage.from("avatars").list(leaving.id);
+    assert.equal(left.length, 0, "no file is left");
+    const after = (await anon.from("project_public_stats").select("available_places").eq("project_id", project).single()).data.available_places;
+    assert.equal(Number(after), Number(before) + 1);
+  });
+
+  await check("deleting a former coordinator keeps the projects they created", async () => {
+    const former = await staffUser("former", activeOrg, "coordinator");
+    const project = await staffProject(former.client, former.id, "kept", { publish: false });
+    assert.ifError((await admin.from("organization_members").update({ role: "volunteer" }).eq("organization_id", activeOrg).eq("user_id", former.id)).error);
+    assert.ifError((await admin.from("profiles").update({ role: "volunteer" }).eq("id", former.id)).error);
+    assert.ifError((await former.client.rpc("delete_my_account")).error);
+    const { data } = await admin.from("projects").select("id, coordinator_id, organization_id").eq("id", project).single();
+    assert.deepEqual(data, { id: project, coordinator_id: null, organization_id: activeOrg });
+  });
+
   for (const name of results) console.log(`  ok  ${name}`);
   console.log(`Organization access checks passed (${results.length}).`);
 } finally {

@@ -28,7 +28,7 @@ export default async function StaffApplicationsPage({ searchParams }: { searchPa
   if (!selected) return <NoOpenProjects />;
 
   const filter: ApplicationsFilter = requestedFilter === "approved" || requestedFilter === "rejected" ? requestedFilter : "pending";
-  const applications = await getProjectApplications(selected.id);
+  const applications = await getProjectApplications(selected.id, membership.organization.id);
   const counts = {
     pending: applications.filter((row) => filterStatuses.pending.includes(row.status)).length,
     approved: applications.filter((row) => filterStatuses.approved.includes(row.status)).length,

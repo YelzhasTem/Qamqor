@@ -5,6 +5,7 @@ import { common } from "@/lib/i18n/dictionaries/common";
 import { coordinator } from "@/lib/i18n/dictionaries/coordinator";
 import { marketing } from "@/lib/i18n/dictionaries/marketing";
 import { organizations } from "@/lib/i18n/dictionaries/organizations";
+import { personal } from "@/lib/i18n/dictionaries/personal";
 import { statuses } from "@/lib/i18n/dictionaries/statuses";
 import { volunteer } from "@/lib/i18n/dictionaries/volunteer";
 
@@ -17,6 +18,7 @@ function build(locale: Locale) {
     organizations: organizations[locale],
     volunteer: volunteer[locale],
     coordinator: coordinator[locale],
+    personal: personal[locale],
   });
 }
 
