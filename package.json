@@ -20,7 +20,10 @@
     "test:contrast": "node scripts/check-contrast.mjs",
     "test:e2e": "node scripts/e2e/e2e.cjs && node scripts/e2e/e2e-part4.cjs && node scripts/e2e/e2e-part4b.cjs",
     "stand:seed": "node scripts/stand-seed.mjs",
-    "test:stand": "node --import ./scripts/lib/register-ts-paths.mjs scripts/check-stand-settings.mjs && node scripts/check-stand-guards.mjs"
+    "test:stand": "node --import ./scripts/lib/register-ts-paths.mjs scripts/check-stand-settings.mjs && node scripts/check-stand-guards.mjs",
+    "stand:wipe": "node scripts/stand-wipe.mjs",
+    "stand:smoke": "node scripts/stand-smoke.cjs",
+    "stand:rehearse": "bash scripts/stand-rehearsal.sh"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

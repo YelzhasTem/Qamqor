@@ -138,6 +138,14 @@ await ok("stand:seed refuses a database with an account outside the demo domain"
     assert.ifError((await admin.auth.admin.deleteUser(data.user.id)).error);
   }
 });
+for (const [label, env] of Object.entries(standCases)) {
+  await ok(`stand:wipe refuses ${label}`, () => {
+    const result = run(process.execPath, ["scripts/stand-wipe.mjs"], env);
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, /stand:wipe refused\. Nothing was deleted\./);
+    for (const value of values) assert(!result.output.includes(value), "stand:wipe printed a value");
+  });
+}
 await ok("nothing was written by the refused runs", async () => assert.equal(await userCount(), before));
 
 // 3. The local-only guard of every other script ------------------------------
@@ -260,6 +268,24 @@ await ok("stand:seed runs again on its own data (a second seed replaces the firs
   const again = await snapshot();
   assert.deepEqual(again.users, reference.users);
   assert.deepEqual(again.applications, reference.applications);
+});
+await ok("the wipe rehearsal deletes every account and stored file, and the seed then succeeds", async () => {
+  const email = `visitor-${randomBytes(4).toString("hex")}@example.org`;
+  const { data, error } = await admin.auth.admin.createUser({ email, password: STAND_PASSWORD, email_confirm: true, user_metadata: { full_name: "Visitor" } });
+  assert.ifError(error);
+  const upload = await admin.storage.from("avatars").upload(`${data.user.id}/photo.png`, Buffer.from("not really a png"), { contentType: "image/png" });
+  assert.ifError(upload.error);
+  assertRefusedStand(run(process.execPath, ["scripts/stand-seed.mjs"], rehearsal));
+  const output = mustPass(run(process.execPath, ["scripts/stand-wipe.mjs"], rehearsal), "stand:wipe rehearsal");
+  assert.match(output, /Stand wipe rehearsal finished on the local stack: \d+ accounts and 1 stored files deleted\./);
+  for (const value of [...values, local.url]) assert(!output.includes(value), "stand:wipe printed a value");
+  await freshAdmin();
+  assert.equal(await userCount(), 0);
+  const left = await admin.storage.from("avatars").list(data.user.id);
+  assert.equal(left.data.length, 0);
+  mustPass(run(process.execPath, ["scripts/stand-seed.mjs"], rehearsal), "stand:seed after the wipe");
+  await freshAdmin();
+  assert.deepEqual((await snapshot()).applications, reference.applications);
 });
 await ok("demo:reset restores the local demo data", async () => {
   mustPass(run("npm", ["run", "demo:reset", "--silent"], {}), "demo:reset");

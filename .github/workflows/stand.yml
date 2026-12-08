@@ -1,0 +1,179 @@
+# The demo stand: a hosted Supabase project that holds invented data only.
+# Started by hand only (Actions -> Stand -> Run workflow); never by a push or
+# a pull request. docs/STAND.md is the owner's checklist.
+#
+# Actions:
+#   migrate         link the stand and apply the migrations it does not have
+#                   yet (supabase db push). Never deletes data.
+#   reset-and-seed  DELETES EVERY ACCOUNT AND ALL DATA ON THE STAND, rebuilds
+#                   the database from the migrations, loads the demo data
+#                   (npm run stand:seed), then runs the smoke checks when the
+#                   variable STAND_APP_URL is set.
+#   smoke           read-only browser checks against STAND_APP_URL.
+#
+# Every action first checks that the secrets and variables it needs exist and
+# that the confirmation typed by the owner is the project ref of the stand.
+# No step prints a secret, a key, a password or the ref; GitHub also masks
+# every secret value in the logs. The Supabase CLI is the version pinned in
+# package-lock.json (3.2.0 when this was written: in it `db push` and
+# `db reset` act on the local stack unless given --remote, and hosted changes
+# need --yes).
+name: Stand
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to do with the stand"
+        type: choice
+        required: true
+        default: smoke
+        options:
+          - smoke
+          - migrate
+          - reset-and-seed
+      confirm:
+        description: "Type the project ref of the stand (the part before .supabase.co)"
+        type: string
+        required: true
+
+# One run at a time; a second one waits instead of cancelling the first.
+concurrency:
+  group: stand
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  stand:
+    name: Stand (${{ inputs.action }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The owner can add required reviewers to this environment later.
+    environment: stand
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      ACTION: ${{ inputs.action }}
+      # Never the rehearsal here: stand:seed and stand:wipe accept only the
+      # real stand address.
+      STAND_REHEARSAL: ""
+    steps:
+      - name: Check secrets, variables and the confirmation
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          STAND_PROJECT_REF: ${{ secrets.STAND_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          STAND_DB_PASSWORD: ${{ secrets.STAND_DB_PASSWORD }}
+          STAND_SERVICE_ROLE_KEY: ${{ secrets.STAND_SERVICE_ROLE_KEY }}
+          STAND_DEMO_PASSWORD: ${{ secrets.STAND_DEMO_PASSWORD }}
+          STAND_APP_URL: ${{ vars.STAND_APP_URL }}
+          STAND_SUPABASE_URL: ${{ vars.STAND_SUPABASE_URL }}
+          STAND_ANON_KEY: ${{ vars.STAND_ANON_KEY }}
+        run: |
+          case "$ACTION" in
+            migrate)        needed="STAND_PROJECT_REF SUPABASE_ACCESS_TOKEN STAND_DB_PASSWORD" ;;
+            reset-and-seed) needed="STAND_PROJECT_REF SUPABASE_ACCESS_TOKEN STAND_DB_PASSWORD STAND_SERVICE_ROLE_KEY STAND_DEMO_PASSWORD STAND_SUPABASE_URL" ;;
+            smoke)          needed="STAND_PROJECT_REF STAND_DEMO_PASSWORD STAND_APP_URL STAND_SUPABASE_URL STAND_ANON_KEY" ;;
+            *) echo "::error::Unknown action."; exit 1 ;;
+          esac
+          missing=""
+          for name in $needed; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets or variables:$missing. Add them in Settings -> Secrets and variables -> Actions (docs/STAND.md, step 3)."
+            exit 1
+          fi
+          # Compared, never printed.
+          if [ "$CONFIRM" != "$STAND_PROJECT_REF" ]; then
+            echo "::error::The confirmation is not the project ref of the stand. Nothing was done."
+            exit 1
+          fi
+          if [ -n "$STAND_SUPABASE_URL" ] && [ "$STAND_SUPABASE_URL" != "https://$STAND_PROJECT_REF.supabase.co" ]; then
+            echo "::error::The variable STAND_SUPABASE_URL must be exactly https://<project ref>.supabase.co. Nothing was done."
+            exit 1
+          fi
+          echo "Checked: every secret and variable of '$ACTION' is set, and the confirmation is the project ref."
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # --- migrate and reset-and-seed: the database -------------------------
+
+      - name: Link the stand project
+        if: inputs.action == 'migrate' || inputs.action == 'reset-and-seed'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.STAND_DB_PASSWORD }}
+          STAND_PROJECT_REF: ${{ secrets.STAND_PROJECT_REF }}
+        run: npx supabase link --project-ref "$STAND_PROJECT_REF" --yes
+
+      - name: Apply the migrations the stand does not have yet
+        if: inputs.action == 'migrate'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.STAND_DB_PASSWORD }}
+        run: npx supabase db push --remote --yes --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Delete every account and stored file on the stand
+        if: inputs.action == 'reset-and-seed'
+        env:
+          STAND_SUPABASE_URL: ${{ vars.STAND_SUPABASE_URL }}
+          STAND_SERVICE_ROLE_KEY: ${{ secrets.STAND_SERVICE_ROLE_KEY }}
+          STAND_PROJECT_REF: ${{ secrets.STAND_PROJECT_REF }}
+          STAND_DEMO_PASSWORD: ${{ secrets.STAND_DEMO_PASSWORD }}
+          STAND_CONFIRM: ${{ inputs.confirm }}
+        run: npm run stand:wipe
+
+      - name: Wipe the stand database and apply every migration
+        if: inputs.action == 'reset-and-seed'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.STAND_DB_PASSWORD }}
+        # Drops everything the migrations created, applies every migration and
+        # supabase/seed.sql (the reference achievements).
+        run: npx supabase db reset --remote --yes
+
+      - name: Load the demo data
+        if: inputs.action == 'reset-and-seed'
+        env:
+          STAND_SUPABASE_URL: ${{ vars.STAND_SUPABASE_URL }}
+          STAND_SERVICE_ROLE_KEY: ${{ secrets.STAND_SERVICE_ROLE_KEY }}
+          STAND_PROJECT_REF: ${{ secrets.STAND_PROJECT_REF }}
+          STAND_DEMO_PASSWORD: ${{ secrets.STAND_DEMO_PASSWORD }}
+          STAND_CONFIRM: ${{ inputs.confirm }}
+        run: npm run stand:seed
+
+      # --- smoke (also at the end of reset-and-seed) ------------------------
+
+      - name: Read the landing numbers through the public API
+        if: inputs.action == 'smoke'
+        env:
+          STAND_SUPABASE_URL: ${{ vars.STAND_SUPABASE_URL }}
+          STAND_ANON_KEY: ${{ vars.STAND_ANON_KEY }}
+        run: |
+          status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 \
+            -H "apikey: $STAND_ANON_KEY" -H "Authorization: Bearer $STAND_ANON_KEY" \
+            "$STAND_SUPABASE_URL/rest/v1/project_public_stats?select=project_id&limit=1")
+          echo "The public API answered $status."
+          [ "$status" = "200" ] || { echo "::error::The public API did not answer 200. Is the project paused (docs/STAND.md, step 10)?"; exit 1; }
+
+      - name: Install Chromium for the smoke checks
+        if: inputs.action == 'smoke' || (inputs.action == 'reset-and-seed' && vars.STAND_APP_URL != '')
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke checks against the site
+        if: inputs.action == 'smoke' || (inputs.action == 'reset-and-seed' && vars.STAND_APP_URL != '')
+        env:
+          STAND_APP_URL: ${{ vars.STAND_APP_URL }}
+          STAND_DEMO_PASSWORD: ${{ secrets.STAND_DEMO_PASSWORD }}
+        run: npm run stand:smoke
+
+      - name: No smoke checks yet
+        if: inputs.action == 'reset-and-seed' && vars.STAND_APP_URL == ''
+        run: echo "The variable STAND_APP_URL is not set, so the smoke checks were skipped. Run the action smoke after the first deploy."

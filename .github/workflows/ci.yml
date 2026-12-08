@@ -94,7 +94,7 @@ jobs:
       - name: Start the app
         run: |
           nohup npm run start > /tmp/next.log 2>&1 &
-          for attempt in $(seq 60); do curl -sf -o /dev/null http://localhost:3000/auth/login && exit 0; sleep 2; done
+          for _ in $(seq 60); do curl -sf -o /dev/null http://localhost:3000/auth/login && exit 0; sleep 2; done
           echo "The app did not start"; tail -n 100 /tmp/next.log; exit 1
       - run: npm run test:e2e
       - name: App log on failure
