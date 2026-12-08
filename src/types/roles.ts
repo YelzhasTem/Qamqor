@@ -2,12 +2,8 @@ import type { Database } from "@/types/database";
 
 export type UserRole = Database["public"]["Enums"]["user_role"];
 
-export function isCoordinatorRole(role: UserRole) {
-  return role === "coordinator" || role === "admin";
-}
-
-export function roleSummary(role: UserRole) {
-  if (role === "admin") return "Администратор · Координатор";
-  if (role === "coordinator") return "Координатор";
-  return "Волонтёр";
-}
+/**
+ * How a person manages a project (public.project_access): as an organization
+ * coordinator of its organization, or as a project coordinator assigned to it.
+ */
+export type ProjectAccess = "organization" | "project";

@@ -9,14 +9,14 @@ import {
   Utensils,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { useLanguage } from "@/components/marketing/language-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
 import {
   isProjectBenefit,
   type ProjectBenefit,
 } from "@/lib/project-benefits";
 import { cn } from "@/lib/utils";
 
-const icons = {
+export const benefitIcons = {
   thank_you_letter: HandHeart,
   volunteer_hours: Clock3,
   meals: Utensils,
@@ -34,17 +34,17 @@ export function ProjectBenefits({
   hours: number;
   className?: string;
 }) {
-  const { copy } = useLanguage();
+  const { t } = useLanguage();
   const knownBenefits = benefits.filter(isProjectBenefit);
   if (!knownBenefits.length) return null;
 
   return (
     <div className={cn("flex flex-wrap gap-2", className)}>
       {knownBenefits.map((benefit) => {
-        const Icon = icons[benefit];
+        const Icon = benefitIcons[benefit];
         const label = benefit === "volunteer_hours"
-          ? `${hours} ${copy.common.hoursShort}`
-          : copy.benefits[benefit];
+          ? `${hours} ${t.common.hoursShort}`
+          : t.common.benefits[benefit];
 
         return (
           <Badge key={benefit} variant="muted" className="gap-1.5 py-1.5">
