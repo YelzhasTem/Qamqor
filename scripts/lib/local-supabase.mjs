@@ -1,10 +1,9 @@
 // Resolves connection settings for the LOCAL Supabase stack only.
 // Values come from the environment first, then from `supabase status -o env`.
-// Any URL that is not 127.0.0.1 or localhost is refused, so these scripts can
-// never write demo data or test users into a hosted project.
+// Any URL that is not 127.0.0.1 or localhost is refused (scripts/lib/local-only.cjs),
+// so these scripts can never write demo data or test users into a hosted project.
 import { execFileSync } from "node:child_process";
-
-const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+import localOnly from "./local-only.cjs";
 
 function readStatusEnv() {
   try {
@@ -23,21 +22,11 @@ function readStatusEnv() {
   }
 }
 
-export function assertLocalUrl(url) {
-  let parsed;
-  try {
-    parsed = new URL(url);
-  } catch {
-    throw new Error(`Supabase URL is not a valid URL: ${url}`);
-  }
-  if (!LOCAL_HOSTS.has(parsed.hostname)) {
-    throw new Error(
-      `Refusing to run against ${parsed.hostname}. This script only works with the local Supabase stack (127.0.0.1 or localhost).`,
-    );
-  }
-}
+export const assertLocalUrl = localOnly.assertLocalSupabaseUrl;
 
 export function getLocalSupabaseConfig() {
+  // A hosted address in the environment is refused before anything else runs.
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL) localOnly.exitUnlessLocal(process.env.NEXT_PUBLIC_SUPABASE_URL);
   let url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   let anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   let serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -55,7 +44,7 @@ export function getLocalSupabaseConfig() {
     );
   }
 
-  assertLocalUrl(url);
+  localOnly.exitUnlessLocal(url);
   return { url, anonKey, serviceKey };
 }
 

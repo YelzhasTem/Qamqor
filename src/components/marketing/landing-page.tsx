@@ -6,7 +6,6 @@ import { useLanguage } from "@/components/i18n/language-provider";
 import { OrganizationAvatar } from "@/components/organizations/organization-avatar";
 import { ProjectCover } from "@/components/projects/project-cover";
 import { Button } from "@/components/ui/button";
-import { brand } from "@/config/brand";
 import { formatDateTime } from "@/lib/datetime";
 import { fill, translateValue } from "@/lib/i18n/format";
 import type { LandingProject, Organization } from "@/lib/queries/organizations";
@@ -122,11 +121,9 @@ export function LandingPage({ organizations, projects, signedIn }: LandingPagePr
               );
             })}
           </div>
-          {brand.organizationsContactUrl ? (
-            <Button asChild size="lg" className="mt-8 w-full sm:w-auto">
-              <a href={brand.organizationsContactUrl} target={brand.organizationsContactUrl.startsWith("http") ? "_blank" : undefined} rel="noreferrer">{copy.forOrganizations.connect}</a>
-            </Button>
-          ) : null}
+          <Button asChild size="lg" className="mt-8 w-full sm:w-auto">
+            <Link href="/for-organizations">{copy.forOrganizations.connect}</Link>
+          </Button>
         </div>
       </section>
 

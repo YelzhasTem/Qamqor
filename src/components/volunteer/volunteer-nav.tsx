@@ -73,7 +73,7 @@ export function VolunteerRail() {
   const { t } = useLanguage();
   const labels = t.volunteer.shell;
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-hairline bg-surface px-4 py-5 md:flex">
+    <aside className="fixed top-[var(--stand-bar-h,0px)] bottom-0 left-0 z-30 hidden w-60 flex-col border-r border-hairline bg-surface px-4 py-5 md:flex">
       <Logo href="/dashboard" className="px-2" />
       <nav aria-label={labels.navLabel} className="mt-8">
         <ul className="grid gap-1">

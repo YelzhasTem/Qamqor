@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PublicVolunteerView } from "@/components/volunteers/public-volunteer-view";
 import { getServerDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
+import { standMode, standRobots } from "@/config/stand";
 
 // The views return a volunteer only while their public profile is on, or to
 // the volunteer themselves (public.public_volunteer_profiles).
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     title: profile.full_name ?? t.marketing.volunteerProfile.role,
     description: t.personal.publicProfile.metaDescription,
     // A hidden profile (seen by its owner only) is never indexed.
-    robots: profile.public_profile ? undefined : { index: false, follow: false },
+    robots: standMode ? standRobots : profile.public_profile ? undefined : { index: false, follow: false },
   };
 }
 

@@ -1,6 +1,8 @@
 # Demo accounts (local stack only)
 
-> **Warning.** These accounts and the shared password exist only on your local Supabase stack after `npm run demo:reset`. The password is committed to this repository on purpose and is therefore public. Change it (and every account) before any hosted demo, and never create these accounts on a hosted project.
+> **Warning.** These accounts and the shared password exist only on your local Supabase stack after `npm run demo:reset`. The password is committed to this repository on purpose and is therefore public. `npm run demo:reset` and `demo:seed` refuse any address other than `127.0.0.1` or `localhost`.
+>
+> **The demo stand** has the same accounts (same e-mails, names, organizations and projects) with a different password that only the owner knows: the GitHub secret `STAND_DEMO_PASSWORD`, at least 16 characters. They are created there only by `npm run stand:seed` from the stand workflow, which refuses this local password. See [STAND.md](STAND.md).
 
 **Shared password for every demo account:** `qamqor-demo-local`
 

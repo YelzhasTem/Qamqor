@@ -36,7 +36,7 @@ const pairs = [
   ["white", "ink", "primary (ink) buttons, pressed chips"],
   ["brand-foreground", "brand", "brand buttons, QR tab, next-event card, QR screen"],
   ["brand-foreground", "brand-hover", "brand hover states, other-event rows on the QR screen"],
-  ["waiting-foreground", "waiting", "pending / waiting badges"],
+  ["waiting-foreground", "waiting", "pending / waiting badges, the demo bar and notices of stand mode"],
   ["waiting-foreground", "surface", "pending hours line on /hours"],
   ["positive-foreground", "positive", "approved, completed, confirmed badges"],
   ["negative-foreground", "negative", "rejected badges, destructive buttons, error messages"],

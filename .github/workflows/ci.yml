@@ -47,19 +47,21 @@ jobs:
         run: |
           npx supabase status -o env | sed -n 's/^API_URL=/NEXT_PUBLIC_SUPABASE_URL=/p; s/^ANON_KEY=/NEXT_PUBLIC_SUPABASE_ANON_KEY=/p' > .env.local
           echo "NEXT_PUBLIC_APP_URL=http://localhost:3000" >> .env.local
-      # The build downloads the brand font from Google Fonts. About one answer
-      # in twenty lists the font files without a file extension, which the
-      # font loader of Next.js 15.5 cannot read ("An error occurred in
-      # `next/font`", "Cannot read properties of null"). The cause is outside
-      # the repository, so the build is tried once more before the job fails.
+      # The brand font lives in the repository (next/font/local). Pointing the
+      # Google Fonts hosts at nowhere proves the build downloads nothing.
+      - name: Block the Google Fonts hosts
+        run: echo "127.0.0.1 fonts.googleapis.com fonts.gstatic.com" | sudo tee -a /etc/hosts
       - name: Build
-        run: npm run build || npm run build
+        run: npm run build
       - name: Reset the database and seed the demo data
         run: npm run demo:reset
       - run: npm run test:supabase
       - run: npm run test:access
       - run: npm run test:time
       - run: npm run test:contrast
+      # The seeding guards and a rehearsal of npm run stand:seed against this
+      # job's local stack (STAND_REHEARSAL=local). No stand secret is involved.
+      - run: npm run test:stand
 
   e2e:
     name: End-to-end (Playwright)
@@ -87,19 +89,61 @@ jobs:
           npx supabase status -o env | sed -n 's/^API_URL=/NEXT_PUBLIC_SUPABASE_URL=/p; s/^ANON_KEY=/NEXT_PUBLIC_SUPABASE_ANON_KEY=/p' > .env.local
           echo "NEXT_PUBLIC_APP_URL=http://localhost:3000" >> .env.local
       - run: npm run demo:reset
-      # The build downloads the brand font from Google Fonts. About one answer
-      # in twenty lists the font files without a file extension, which the
-      # font loader of Next.js 15.5 cannot read ("An error occurred in
-      # `next/font`", "Cannot read properties of null"). The cause is outside
-      # the repository, so the build is tried once more before the job fails.
       - name: Build
-        run: npm run build || npm run build
+        run: npm run build
       - name: Start the app
         run: |
           nohup npm run start > /tmp/next.log 2>&1 &
-          for attempt in $(seq 60); do curl -sf -o /dev/null http://localhost:3000/auth/login && exit 0; sleep 2; done
+          for _ in $(seq 60); do curl -sf -o /dev/null http://localhost:3000/auth/login && exit 0; sleep 2; done
           echo "The app did not start"; tail -n 100 /tmp/next.log; exit 1
       - run: npm run test:e2e
+      - name: App log on failure
+        if: failure()
+        run: tail -n 200 /tmp/next.log
+
+  stand-mode:
+    name: Stand mode and the stand rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      # See the checks job: the stack's ports lie inside the range Linux uses
+      # for outgoing connections.
+      - name: Reserve the local Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      - name: Start the local Supabase stack
+        run: npx supabase start -x "$SUPABASE_EXCLUDE"
+      - name: Point the app at the local stack
+        run: |
+          npx supabase status -o env | sed -n 's/^API_URL=/NEXT_PUBLIC_SUPABASE_URL=/p; s/^ANON_KEY=/NEXT_PUBLIC_SUPABASE_ANON_KEY=/p' > .env.local
+          echo "NEXT_PUBLIC_APP_URL=http://localhost:3000" >> .env.local
+      - run: npm run demo:reset
+      # The same values as a stand deployment, plus invented contact and
+      # operator values (listed in scripts/e2e/e2e-stand.cjs).
+      - name: Build in stand mode
+        run: |
+          set -a
+          eval "$(node scripts/e2e/e2e-stand.cjs --print-env)"
+          set +a
+          npm run build
+      - name: Start the app
+        run: |
+          nohup npm run start > /tmp/next.log 2>&1 &
+          for _ in $(seq 60); do curl -sf -o /dev/null http://localhost:3000/auth/login && exit 0; sleep 2; done
+          echo "The app did not start"; tail -n 100 /tmp/next.log; exit 1
+      - name: Browser checks in stand mode
+        run: npm run test:e2e:stand
+      # stand:wipe, db reset, stand:seed and stand:smoke against this job's
+      # local stack and app, with STAND_REHEARSAL=local and a random password.
+      - name: Rehearse reset-and-seed and the smoke checks
+        run: npm run stand:rehearse
       - name: App log on failure
         if: failure()
         run: tail -n 200 /tmp/next.log

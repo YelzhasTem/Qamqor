@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import { LanguageProvider } from "@/components/i18n/language-provider";
+import { StandBar } from "@/components/stand/stand-bar";
 import { brand, brandCssVariables } from "@/config/brand";
 import { brandFont } from "@/config/font";
+import { standMode, standRobots } from "@/config/stand";
 import { getLocale } from "@/lib/i18n/server";
 import "./globals.css";
 
@@ -21,6 +23,8 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: brand.name,
     appleWebApp: { capable: true, title: brand.shortName, statusBarStyle: "default" },
     formatDetection: { telephone: false },
+    // The demo stand keeps search engines away (pages that set their own robots use the same rule there).
+    ...(standMode ? { robots: standRobots } : {}),
     openGraph: {
       title: brand.name,
       description: descriptions[locale],
@@ -44,6 +48,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang={locale} className={brandFont.variable} style={brandCssVariables} suppressHydrationWarning>
       <body>
         <LanguageProvider initialLocale={locale}>
+          {standMode ? <StandBar /> : null}
           {children}
         </LanguageProvider>
         <Toaster

@@ -1,3 +1,5 @@
+import { contactUrl } from "@/config/public-settings";
+
 // Single source of truth for the product identity. "Qamqor" is a working
 // title: change the values here to rename or re-skin the product. UI code must
 // read the name, accent colour and font from this file instead of hardcoding
@@ -22,8 +24,12 @@ export const brand = {
   font: "Onest",
   defaultLocale: "ru",
   city: "Алматы",
-  /** Where organizations ask to be connected (mailto: or https:). Empty hides the button. */
-  organizationsContactUrl: "" as string,
+  /**
+   * Where organizations ask to be connected: NEXT_PUBLIC_ORG_CONTACT_URL, an
+   * https:, mailto: or tel: address (anything else is ignored). Empty shows
+   * the "contacts soon" line instead of the button on /for-organizations.
+   */
+  organizationsContactUrl: contactUrl(process.env.NEXT_PUBLIC_ORG_CONTACT_URL),
 } as const;
 
 export type Brand = typeof brand;

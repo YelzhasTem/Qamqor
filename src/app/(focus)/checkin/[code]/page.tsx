@@ -5,10 +5,11 @@ import { getCurrentUser } from "@/lib/auth";
 import { extractCheckinCode } from "@/lib/checkin";
 import { getServerDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
+import { standMode, standRobots } from "@/config/stand";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerDictionary();
-  return { title: t.coordinator.checkin.title, robots: { index: false } };
+  return { title: t.coordinator.checkin.title, robots: standMode ? standRobots : { index: false } };
 }
 
 /**

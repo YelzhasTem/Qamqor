@@ -1,7 +1,25 @@
 // Playwright is a devDependency (npm ci installs it). Browsers come from
 // `npx playwright install chromium` or PLAYWRIGHT_BROWSERS_PATH.
 const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const { exitUnlessLocal } = require('../lib/local-only.cjs');
 const BASE = 'http://localhost:3000';
+// The browser checks sign up, apply, approve and check in through the app, so
+// the app under test must talk to the local stack: refuse when the address in
+// the environment or in the env files the app reads is anything else.
+(function refuseHostedApp() {
+  const root = path.resolve(__dirname, '../..');
+  const urls = [process.env.NEXT_PUBLIC_SUPABASE_URL];
+  for (const file of ['.env.production.local', '.env.local', '.env.production', '.env']) {
+    const full = path.join(root, file);
+    if (!fs.existsSync(full)) continue;
+    const match = fs.readFileSync(full, 'utf8').match(/^NEXT_PUBLIC_SUPABASE_URL=\s*"?([^"\n]*)"?\s*$/m);
+    if (match) urls.push(match[1]);
+  }
+  for (const url of urls.filter(Boolean)) exitUnlessLocal(url);
+  exitUnlessLocal(BASE);
+})();
 const { demoPassword } = require('../lib/demo-password.cjs');
 // The shared local demo password, read from docs/DEMO.md or DEMO_PASSWORD.
 const PASSWORD = demoPassword();

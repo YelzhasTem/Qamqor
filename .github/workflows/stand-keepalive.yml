@@ -1,0 +1,38 @@
+# Keeps the demo stand's free Supabase project from pausing between showings:
+# one read request to the public API (the numbers on the landing) every three
+# days, and by hand. It does nothing, and passes, when the variables
+# STAND_SUPABASE_URL and STAND_ANON_KEY are not set. It reads no secret.
+# Scheduled runs only start from the default branch (main).
+name: Stand keepalive
+
+on:
+  schedule:
+    - cron: "23 4 */3 * *"
+  workflow_dispatch:
+
+concurrency:
+  group: stand-keepalive
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  ping:
+    name: Read the landing numbers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: One read request to the stand
+        env:
+          STAND_SUPABASE_URL: ${{ vars.STAND_SUPABASE_URL }}
+          STAND_ANON_KEY: ${{ vars.STAND_ANON_KEY }}
+        run: |
+          if [ -z "$STAND_SUPABASE_URL" ] || [ -z "$STAND_ANON_KEY" ]; then
+            echo "STAND_SUPABASE_URL or STAND_ANON_KEY is not set: nothing to do."
+            exit 0
+          fi
+          status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 --retry 2 \
+            -H "apikey: $STAND_ANON_KEY" -H "Authorization: Bearer $STAND_ANON_KEY" \
+            "$STAND_SUPABASE_URL/rest/v1/project_public_stats?select=project_id&limit=1")
+          echo "The stand answered $status."
+          [ "$status" = "200" ] || { echo "::error::The stand did not answer 200. If the project is paused, resume it in the Supabase dashboard (docs/STAND.md, step 10)."; exit 1; }
