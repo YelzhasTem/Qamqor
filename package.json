@@ -18,12 +18,13 @@
     "test:access": "node scripts/smoke-organizations.mjs",
     "test:time": "node scripts/check-almaty-time.mjs",
     "test:contrast": "node scripts/check-contrast.mjs",
-    "test:e2e": "node scripts/e2e/e2e.cjs && node scripts/e2e/e2e-part4.cjs && node scripts/e2e/e2e-part4b.cjs",
+    "test:e2e": "node scripts/e2e/e2e.cjs && node scripts/e2e/e2e-part4.cjs && node scripts/e2e/e2e-part4b.cjs && node scripts/e2e/e2e-stand.cjs",
     "stand:seed": "node scripts/stand-seed.mjs",
     "test:stand": "node --import ./scripts/lib/register-ts-paths.mjs scripts/check-stand-settings.mjs && node scripts/check-stand-guards.mjs",
     "stand:wipe": "node scripts/stand-wipe.mjs",
     "stand:smoke": "node scripts/e2e/stand-smoke.cjs",
-    "stand:rehearse": "bash scripts/stand-rehearsal.sh"
+    "stand:rehearse": "bash scripts/stand-rehearsal.sh",
+    "test:e2e:stand": "STAND_EXPECT=on node scripts/e2e/e2e-stand.cjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

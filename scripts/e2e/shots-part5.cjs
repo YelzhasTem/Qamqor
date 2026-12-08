@@ -9,6 +9,9 @@
 //     screens at 360 and 1280 px, the sign-up notice, the privacy line and
 //     /for-organizations in three languages at 390 and 1280 px:
 //     docs/screenshots/part-5/stand/*.png
+//   PHASE=font node scripts/e2e/shots-part5.cjs
+//     A Kazakh heading in the brand font next to a system-font fallback, and
+//     proof that no request goes to Google Fonts: docs/screenshots/part-5/font-kk-heading.png
 //   PHASE=off node scripts/e2e/shots-part5.cjs   (app built without it)
 //     The same landing and privacy page without stand mode, and
 //     /for-organizations with and without a contact address:
@@ -21,6 +24,7 @@ const OUT = path.join(ROOT, 'docs/screenshots/part-5');
 const PHASE = process.env.PHASE || 'product';
 const HEAD = 'head.help@demo.qamqor.test';
 const VOLUNTEER = 'volunteer04@demo.qamqor.test';
+const ADMIN = 'admin@demo.qamqor.test';
 const hideDev = 'nextjs-portal{display:none!important}';
 
 async function page(browser, { width, height = 844, locale = 'ru', scale = 1, who }) {
@@ -62,6 +66,62 @@ async function shot(p, route, file, { css = '', fullPage = false } = {}) {
         p = await page(browser, { width: 390, locale, scale: 2, who: VOLUNTEER });
         await shot(p, '/hours', path.join(dir, 'hours.png'), { css: hideBar });
         await p.context().close();
+      }
+    }
+    if (PHASE === 'font') {
+      const p = await page(browser, { width: 390, height: 700, locale: 'kk', scale: 2 });
+      const google = [];
+      p.on('request', (request) => { if (/fonts\.(googleapis|gstatic)\.com/.test(request.url())) google.push(request.url()); });
+      await p.goto(BASE + '/', { waitUntil: 'networkidle' });
+      const info = await p.evaluate(async () => {
+        await document.fonts.ready;
+        const h = document.querySelector('h1');
+        const style = getComputedStyle(h);
+        const family = style.fontFamily.split(',')[0].trim();
+        const used = document.fonts.check(`${style.fontWeight} 32px ${family}`, 'әғқңұүһөі');
+        const loaded = [...document.fonts].some((face) => face.family.replace(/"/g, '') === family.replace(/"/g, '') && face.status === 'loaded' && face.weight === style.fontWeight);
+        h.textContent = `${h.textContent} · әғқңұүһөі`;
+        const fallback = h.cloneNode(true);
+        fallback.textContent = `system-ui fallback: ${h.textContent}`;
+        Object.assign(fallback.style, { fontFamily: 'system-ui, Arial, sans-serif', fontSize: '20px', marginTop: '12px' });
+        h.after(fallback);
+        return { used, loaded };
+      });
+      console.log(`brand font loaded for the heading: ${info.loaded}; Kazakh letters covered: ${info.used}; requests to Google Fonts: ${google.length}`);
+      await p.screenshot({ path: path.join(OUT, 'font-kk-heading.png') });
+      await p.context().close();
+    }
+    if (PHASE === 'stand' || PHASE === 'off') {
+      const dir = path.join(OUT, PHASE);
+      const screens = PHASE === 'stand'
+        ? [['landing', null, '/'], ['sign-in', null, '/auth/login'], ['feed', VOLUNTEER, '/dashboard'], ['cabinet', HEAD, '/cabinet'], ['admin', ADMIN, '/admin']]
+        : [['landing', null, '/'], ['feed', VOLUNTEER, '/dashboard']];
+      for (const width of [360, 1280]) {
+        for (const [name, who, route] of screens) {
+          const p = await page(browser, { width, height: width === 360 ? 760 : 800, who });
+          await shot(p, route, path.join(dir, `bar-${name}-${width}.png`));
+          await p.context().close();
+        }
+      }
+      if (PHASE === 'stand') {
+        for (const locale of ['kk', 'en']) {
+          const p = await page(browser, { width: 360, height: 760, locale });
+          await shot(p, '/', path.join(dir, `bar-landing-${locale}-360.png`));
+          await p.context().close();
+        }
+      }
+      let p = await page(browser, { width: 360, height: 760 });
+      await shot(p, '/auth/register', path.join(dir, 'sign-up-360.png'), { fullPage: true });
+      await p.context().close();
+      p = await page(browser, { width: 360, height: 760 });
+      await shot(p, '/privacy', path.join(dir, 'privacy-360.png'));
+      await p.context().close();
+      for (const locale of PHASE === 'stand' ? ['ru', 'kk', 'en'] : ['ru']) {
+        for (const width of [390, 1280]) {
+          p = await page(browser, { width, height: 844, locale });
+          await shot(p, '/for-organizations', path.join(dir, `for-organizations-${locale}-${width}.png`), { fullPage: true });
+          await p.context().close();
+        }
       }
     }
   } finally {
