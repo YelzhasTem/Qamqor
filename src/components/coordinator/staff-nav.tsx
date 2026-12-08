@@ -115,7 +115,7 @@ export function StaffSidebar({ pendingCount, organization, role, person }: Staff
   const labels = t.coordinator.shell;
   const badgeLabel = useBadgeLabel(pendingCount);
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col overflow-y-auto border-r border-hairline bg-surface px-4 py-5 lg:flex">
+    <aside className="fixed top-[var(--stand-bar-h,0px)] bottom-0 left-0 z-30 hidden w-60 flex-col overflow-y-auto border-r border-hairline bg-surface px-4 py-5 lg:flex">
       <Logo href="/cabinet" className="px-2" />
       <div className="mt-6 flex items-center gap-3 rounded-row bg-page px-3 py-3">
         <OrganizationAvatar name={organization.name} logoUrl={organization.logoUrl} className="size-9 text-xs" />

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { TriangleAlert } from "lucide-react";
+import { StandNotice } from "@/components/stand/stand-bar";
 import { legal } from "@/config/legal";
+import { standMode } from "@/config/stand";
 import { formatDate } from "@/lib/datetime";
 import { fill } from "@/lib/i18n/format";
 import { getServerDictionary } from "@/lib/i18n/server";
@@ -37,6 +39,7 @@ export default async function PrivacyPage() {
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />{copy.draftBanner}
         </p>
       )}
+      {standMode ? <StandNotice className="-mt-2 mb-6">{t.stand.privacyNotice}</StandNotice> : null}
       <h1 className="text-[28px] leading-tight font-extrabold tracking-tight sm:text-[36px]">{copy.title}</h1>
       <p className="mt-2 text-sm text-ink-secondary">{fill(copy.version, { date: formatDate(legal.policyDate, locale, "full") })}</p>
       <p className="mt-4 text-[15px] leading-6">{copy.intro}</p>

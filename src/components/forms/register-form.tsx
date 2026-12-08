@@ -13,6 +13,8 @@ import { FormMessage } from "@/components/shared/form-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConsentCheckbox } from "@/components/personal/consent-checkbox";
+import { StandNotice } from "@/components/stand/stand-bar";
+import { standMode } from "@/config/stand";
 import { legal } from "@/config/legal";
 import { authErrorText, validationText } from "@/lib/auth-errors";
 import { fill } from "@/lib/i18n/format";
@@ -214,6 +216,7 @@ export function RegisterForm() {
     </FormField>
     <ConsentCheckbox id="consent" error={consentError} {...register("consent")} />
     <FormMessage message={message?.text} type={message?.type} />
+    {standMode ? <StandNotice>{t.stand.signUpNotice}</StandNotice> : null}
     <Button type="submit" size="lg" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : null}{t.auth.createAccount}</Button>
   </form>;
 }

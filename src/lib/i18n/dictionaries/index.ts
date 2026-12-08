@@ -9,6 +9,7 @@ import { organizations } from "@/lib/i18n/dictionaries/organizations";
 import { personal } from "@/lib/i18n/dictionaries/personal";
 import { privacy } from "@/lib/i18n/dictionaries/privacy";
 import { roles } from "@/lib/i18n/dictionaries/roles";
+import { stand } from "@/lib/i18n/dictionaries/stand";
 import { statuses } from "@/lib/i18n/dictionaries/statuses";
 import { volunteer } from "@/lib/i18n/dictionaries/volunteer";
 
@@ -25,6 +26,7 @@ function build(locale: Locale) {
     privacy: privacy[locale],
     roles: roles[locale],
     admin: admin[locale],
+    stand: stand[locale],
   });
 }
 

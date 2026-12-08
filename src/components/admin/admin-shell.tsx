@@ -95,7 +95,7 @@ export function AdminShell({ person, children }: { person: Person; children: Rea
   const [open, setOpen] = useState(false);
   return (
     <div className="min-h-dvh bg-page lg:pl-60">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col overflow-y-auto border-r border-hairline bg-surface px-4 py-5 lg:flex">
+      <aside className="fixed top-[var(--stand-bar-h,0px)] bottom-0 left-0 z-30 hidden w-60 flex-col overflow-y-auto border-r border-hairline bg-surface px-4 py-5 lg:flex">
         <Logo href="/admin/organizations" className="px-2" />
         <p className="mt-6 rounded-row bg-page px-3 py-3 text-sm font-bold">{copy.role}</p>
         <Navigation person={person} />

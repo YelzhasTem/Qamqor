@@ -6,10 +6,11 @@ import { getCurrentProfile } from "@/lib/auth";
 import { getServerDictionary } from "@/lib/i18n/server";
 import { postSignInPath } from "@/lib/onboarding";
 import { safeRedirect } from "@/lib/utils";
+import { standMode, standRobots } from "@/config/stand";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerDictionary();
-  return { title: t.personal.consent.title, robots: { index: false } };
+  return { title: t.personal.consent.title, robots: standMode ? standRobots : { index: false } };
 }
 
 export default async function ConsentPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
