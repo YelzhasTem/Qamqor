@@ -16,6 +16,7 @@ export function SiteHeaderClient({ signedIn, showOrganizations }: { signedIn: bo
   const links = [
     ...(showOrganizations ? [{ href: `${home}#organizations`, label: t.marketing.nav.organizations }] : []),
     { href: `${home}#how-it-works`, label: t.marketing.nav.howItWorks },
+    { href: "/for-organizations", label: t.forOrganizations.navLabel },
     ...(signedIn ? [] : [{ href: "/auth/login", label: t.marketing.nav.signIn }]),
   ];
 
