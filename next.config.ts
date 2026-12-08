@@ -1,4 +1,11 @@
 import type { NextConfig } from "next";
+import { isRefusedContactUrl } from "./src/config/public-settings";
+
+// Shown in the build log (on Vercel too), because the page cannot say why
+// the button is missing.
+if (isRefusedContactUrl(process.env.NEXT_PUBLIC_ORG_CONTACT_URL)) {
+  console.warn("NEXT_PUBLIC_ORG_CONTACT_URL is ignored: only https:, mailto: and tel: addresses are accepted.");
+}
 
 const nextConfig: NextConfig = {
   images: {
