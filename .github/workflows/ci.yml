@@ -59,6 +59,9 @@ jobs:
       - run: npm run test:access
       - run: npm run test:time
       - run: npm run test:contrast
+      # The seeding guards and a rehearsal of npm run stand:seed against this
+      # job's local stack (STAND_REHEARSAL=local). No stand secret is involved.
+      - run: npm run test:stand
 
   e2e:
     name: End-to-end (Playwright)
