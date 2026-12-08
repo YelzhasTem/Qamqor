@@ -117,11 +117,11 @@ What is stored and who sees it is in [DATA.md](DATA.md). Sign-up asks for consen
 1. **Lint, types, build and database tests**: `npm ci`, lint, typecheck, start the stack, build, `demo:reset`, `test:supabase`, `test:access`, `test:time`, `test:contrast`.
 2. **End-to-end**: `npm ci`, Chromium for Playwright, start the stack, `demo:reset`, build, `npm run start`, `test:e2e`.
 
-The build runs after the stack starts because the app needs the local URL and anon key at build time. Before starting the stack, each job reserves the ports 54320 to 54329 (`net.ipv4.ip_local_reserved_ports`): they lie inside the range Linux uses for outgoing connections, and without the reservation a download running at the same moment can hold one, so `supabase start` fails with "address already in use".
+The build runs after the stack starts because the app needs the local URL and anon key at build time. The first job points `fonts.googleapis.com` and `fonts.gstatic.com` at `127.0.0.1` before it builds, which proves the build downloads no font. Before starting the stack, each job reserves the ports 54320 to 54329 (`net.ipv4.ip_local_reserved_ports`): they lie inside the range Linux uses for outgoing connections, and without the reservation a download running at the same moment can hold one, so `supabase start` fails with "address already in use".
 
 ## Troubleshooting
 
 - **`supabase start` cannot pull images** (for example `Forbidden` from a CDN behind a corporate proxy): pull from Docker Hub instead with `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io npm run db:start`.
-- **`npm run build` fails, or `npm run dev` answers 500, with "An error occurred in `next/font`" and "Cannot read properties of null (reading '1')"**: run it again (for the dev server: stop it, `rm -rf .next`, start it again). The brand font is downloaded from Google Fonts at build time, and about one answer in twenty lists the font files as `https://fonts.gstatic.com/l/font?kit=…` without a file extension, which the font loader of Next.js 15.5 cannot read. CI tries the build twice for this reason. Keeping the font files in the repository (`next/font/local`) would remove the download.
+- **The brand font**: Onest is kept in the repository (`src/assets/fonts/onest`, loaded with `next/font/local`), so neither the build nor the dev server downloads anything from Google Fonts. Earlier versions loaded it from Google Fonts and failed about one build in ten.
 - **Ports already in use**: another Supabase project is running. Stop it with `npx supabase stop --project-id <name>` or change the ports in `supabase/config.toml`.
 - **Signed in but every page sends you to the organization picker**: that account has not finished onboarding yet. Pick organizations (or none) and press **Продолжить**.

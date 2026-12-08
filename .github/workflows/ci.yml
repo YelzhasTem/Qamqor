@@ -47,13 +47,12 @@ jobs:
         run: |
           npx supabase status -o env | sed -n 's/^API_URL=/NEXT_PUBLIC_SUPABASE_URL=/p; s/^ANON_KEY=/NEXT_PUBLIC_SUPABASE_ANON_KEY=/p' > .env.local
           echo "NEXT_PUBLIC_APP_URL=http://localhost:3000" >> .env.local
-      # The build downloads the brand font from Google Fonts. About one answer
-      # in twenty lists the font files without a file extension, which the
-      # font loader of Next.js 15.5 cannot read ("An error occurred in
-      # `next/font`", "Cannot read properties of null"). The cause is outside
-      # the repository, so the build is tried once more before the job fails.
+      # The brand font lives in the repository (next/font/local). Pointing the
+      # Google Fonts hosts at nowhere proves the build downloads nothing.
+      - name: Block the Google Fonts hosts
+        run: echo "127.0.0.1 fonts.googleapis.com fonts.gstatic.com" | sudo tee -a /etc/hosts
       - name: Build
-        run: npm run build || npm run build
+        run: npm run build
       - name: Reset the database and seed the demo data
         run: npm run demo:reset
       - run: npm run test:supabase
@@ -87,13 +86,8 @@ jobs:
           npx supabase status -o env | sed -n 's/^API_URL=/NEXT_PUBLIC_SUPABASE_URL=/p; s/^ANON_KEY=/NEXT_PUBLIC_SUPABASE_ANON_KEY=/p' > .env.local
           echo "NEXT_PUBLIC_APP_URL=http://localhost:3000" >> .env.local
       - run: npm run demo:reset
-      # The build downloads the brand font from Google Fonts. About one answer
-      # in twenty lists the font files without a file extension, which the
-      # font loader of Next.js 15.5 cannot read ("An error occurred in
-      # `next/font`", "Cannot read properties of null"). The cause is outside
-      # the repository, so the build is tried once more before the job fails.
       - name: Build
-        run: npm run build || npm run build
+        run: npm run build
       - name: Start the app
         run: |
           nohup npm run start > /tmp/next.log 2>&1 &
